@@ -91,6 +91,43 @@ class SyntheticTargetHandler(BaseHTTPRequestHandler):
             self.wfile.write(payload)
             return
 
+        synthetic_downloads = {
+            "/downloads/demo-cli-1.2.4.tar.gz": (
+                "demo-cli-1.2.4.tar.gz",
+                "application/gzip",
+                "DemoOrg",
+                b"MIRA-SYNTHETIC-INERT-ARCHIVE:demo-cli:1.2.4:clean",
+            ),
+            "/downloads/demo-cli-1.2.3.tar.gz": (
+                "demo-cli-1.2.3.tar.gz",
+                "application/gzip",
+                "DemoOrg",
+                b"MIRA-SYNTHETIC-INERT-ARCHIVE:demo-cli:1.2.3:vulnerable",
+            ),
+            "/downloads/other-app-2.0.0.tar.gz": (
+                "other-app-2.0.0.tar.gz",
+                "application/gzip",
+                "DemoOrg",
+                b"MIRA-SYNTHETIC-INERT-ARCHIVE:other-app:2.0.0:clean",
+            ),
+            "/downloads/unknown-tool.bin": (
+                "unknown-tool.bin",
+                "application/octet-stream",
+                "Unknown",
+                b"MIRA-SYNTHETIC-INERT-BINARY:unknown-tool:unknown",
+            ),
+        }
+        if self.path in synthetic_downloads:
+            fname, mime, pub, payload = synthetic_downloads[self.path]
+            self.send_response(200)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+            self.send_header("X-Publisher", pub)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
         self._send_json(200, {"status": "ok", "path": self.path, "upstream_count": count})
 
     def do_POST(self) -> None:  # noqa: N802
