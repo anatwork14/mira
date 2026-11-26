@@ -13,9 +13,10 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class SecurityClassifier:
-    def __init__(self, endpoint="http://127.0.0.1:8080", *, model_version="Qwen3.5-0.8B", timeout=5, transport=None):
+    def __init__(self, endpoint="http://127.0.0.1:8080", *, model_version="Qwen3.5-0.8B", timeout=5, transport=None, allowed_hosts=()):
         url = urlsplit(endpoint)
-        if url.scheme != "http" or url.hostname not in {"127.0.0.1", "localhost", "::1"} or url.username or url.password or url.query or url.fragment or url.path not in {"", "/"}:
+        permitted = {"127.0.0.1", "localhost", "::1"} | set(allowed_hosts)
+        if url.scheme != "http" or url.hostname not in permitted or url.username or url.password or url.query or url.fragment or url.path not in {"", "/"}:
             raise ValueError("local llama-server origin required")
         if not 0 < timeout <= 60:
             raise ValueError("invalid timeout")

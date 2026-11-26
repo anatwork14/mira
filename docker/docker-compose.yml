@@ -1,4 +1,24 @@
 services:
+  mira-llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: mira-llm
+    command:
+      - "-m"
+      - "/models/qwen3.5-0.8b-gguf/Qwen3.5-0.8B-Q4_0.gguf"
+      - "-c"
+      - "2048"
+      - "-np"
+      - "1"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+    volumes:
+      - /Users/teobun/Desktop/workspace/projects/mira/models:/models:ro
+    networks:
+      - control_net
+    restart: unless-stopped
+
   mira-proxy:
     build:
       context: ./proxy
@@ -23,6 +43,9 @@ services:
       - PYTHONPATH=/app
       - MIRA_MITMPROXY_LOAD=1
       - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
+      - MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db
+      - MIRA_LLM_ENDPOINT=http://mira-llm:8080
+      - MIRA_MODEL_VERSION=Qwen3.5-0.8B-Q4_0
       - MIRA_DENYLIST_HOSTS=blocked.target.local
       - MIRA_MAX_INSPECT_BYTES=65536
     networks:
@@ -31,6 +54,7 @@ services:
       - control_net
     depends_on:
       - synthetic-target
+      - mira-llm
     restart: unless-stopped
 
   synthetic-target:
@@ -80,6 +104,9 @@ services:
     environment:
       - PYTHONPATH=/app
       - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
+      - MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db
+      - MIRA_LLM_ENDPOINT=http://mira-llm:8080
+      - MIRA_MODEL_VERSION=Qwen3.5-0.8B-Q4_0
       - DASHBOARD_HOST=0.0.0.0
       - DASHBOARD_PORT=8088
     ports:
@@ -99,7 +126,7 @@ networks:
   target_net:
     driver: bridge
     internal: true
-  # Control & telemetry plane isolation.
+  # Control, LLM inference, & telemetry plane isolation.
   control_net:
     driver: bridge
     internal: true

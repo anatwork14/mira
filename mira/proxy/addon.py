@@ -169,11 +169,13 @@ class MiraProxyAddon:
         telemetry: Optional[TelemetrySink] = None,
         config: Optional[ProxyConfig] = None,
         clock: Callable[[], float] = time.perf_counter,
+        router: Any = None,
     ) -> None:
         self.policy_engine = policy_engine or PolicyEngine()
         self.telemetry = telemetry
         self.config = config or ProxyConfig()
         self._clock = clock
+        self.router = router
         self._flows: dict[str, TrafficFlow] = {}
 
     def get_flow_record(self, flow_id: str) -> Optional[TrafficFlow]:
@@ -372,13 +374,18 @@ class MiraProxyAddon:
             if elapsed_ms > self.config.inspection_timeout_ms:
                 raise TimeoutError(f"Request inspection exceeded {self.config.inspection_timeout_ms}ms")
 
+            valid_keys = [k for k in exact_keys if k.startswith(("domain:", "url:", "cve:", "package:", "policy:", "indicator:", "threat:", "mitigation:"))]
             obs = SecurityObservation(
                 flow_id=flow_id,
                 direction=Direction.REQUEST,
                 features=features,
-                exact_keys=exact_keys,
+                exact_keys=valid_keys,
             )
-            decision = self.policy_engine.evaluate(obs, raw_text_for_scan=decoded_text)
+            if self.router is not None:
+                route_res = self.router.route(obs, raw_text_for_scan=decoded_text)
+                decision = route_res.decision
+            else:
+                decision = self.policy_engine.evaluate(obs, raw_text_for_scan=decoded_text)
         except Exception as exc:
             # Fail-closed on error or timeout
             is_timeout = isinstance(exc, TimeoutError)
@@ -524,13 +531,18 @@ class MiraProxyAddon:
             if elapsed_ms > self.config.inspection_timeout_ms:
                 raise TimeoutError(f"Response inspection exceeded {self.config.inspection_timeout_ms}ms")
 
+            valid_keys = [k for k in exact_keys if k.startswith(("domain:", "url:", "cve:", "package:", "policy:", "indicator:", "threat:", "mitigation:"))]
             obs = SecurityObservation(
                 flow_id=features.flow_id,
                 direction=Direction.RESPONSE,
                 features=features,
-                exact_keys=exact_keys,
+                exact_keys=valid_keys,
             )
-            decision = self.policy_engine.evaluate(obs, raw_text_for_scan=decoded_text)
+            if self.router is not None:
+                route_res = self.router.route(obs, raw_text_for_scan=decoded_text)
+                decision = route_res.decision
+            else:
+                decision = self.policy_engine.evaluate(obs, raw_text_for_scan=decoded_text)
         except Exception as exc:
             is_timeout = isinstance(exc, TimeoutError)
             reason = "INSPECTION_TIMEOUT" if is_timeout else "INSPECTION_ERROR_FAIL_CLOSED"
