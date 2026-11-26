@@ -1,0 +1,77 @@
+services:
+  mira-proxy:
+    image: mitmproxy/mitmproxy:10.4.2
+    container_name: mira-proxy
+    command: >
+      mitmdump
+      --listen-host 0.0.0.0
+      --listen-port 8080
+      --set confdir=/home/mitmproxy/.mitmproxy
+      --ssl-insecure
+      -s /app/mira/proxy/addon.py
+    volumes:
+      - ../:/app:ro
+      - ./ca/out:/certs:ro
+      - mira_telemetry:/var/lib/mira
+    environment:
+      - PYTHONPATH=/app
+      - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
+    networks:
+      - client_net
+      - target_net
+      - control_net
+    depends_on:
+      - synthetic-target
+    restart: unless-stopped
+
+  synthetic-target:
+    build:
+      context: ./target
+      dockerfile: Dockerfile
+    container_name: mira-synthetic-target
+    volumes:
+      - ./ca/out:/certs:ro
+    environment:
+      - TARGET_HTTP_PORT=8080
+      - TARGET_HTTPS_PORT=8443
+      - TARGET_TLS_CERT=/certs/target.local.crt
+      - TARGET_TLS_KEY=/certs/target.local.key
+    networks:
+      target_net:
+        aliases:
+          - target.local
+          - api.target.local
+    restart: unless-stopped
+
+  client:
+    image: python:3.11-slim
+    container_name: mira-lab-client
+    command: ["sleep", "infinity"]
+    volumes:
+      - ./ca/out:/certs:ro
+    environment:
+      - HTTP_PROXY=http://mira-proxy:8080
+      - HTTPS_PROXY=http://mira-proxy:8080
+      - SSL_CERT_FILE=/certs/mira-demo-ca.crt
+      - REQUESTS_CA_BUNDLE=/certs/mira-demo-ca.crt
+    networks:
+      - client_net
+    depends_on:
+      - mira-proxy
+
+networks:
+  # Client can ONLY talk to mira-proxy; cannot bypass to target_net.
+  client_net:
+    driver: bridge
+    internal: true
+  # Only mira-proxy and synthetic-target share target_net.
+  target_net:
+    driver: bridge
+    internal: true
+  # Control & telemetry plane isolation.
+  control_net:
+    driver: bridge
+    internal: true
+
+volumes:
+  mira_telemetry:
