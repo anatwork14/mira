@@ -4,7 +4,7 @@ from pathlib import Path
 
 class LocalE5:
     def __init__(self, model_path, *, revision, threads=2):
-        if not Path(model_path).is_dir() or not revision:
+        if not Path(model_path).is_dir() or not revision or type(threads) is not int or not 1 <= threads <= 32:
             raise ValueError("provide pre-downloaded model directory and pinned revision")
         from sentence_transformers import SentenceTransformer
         import torch

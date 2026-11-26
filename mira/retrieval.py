@@ -6,6 +6,9 @@ import re
 import sqlite3
 import struct
 import time
+import threading
+from functools import wraps
+from contextlib import contextmanager
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from typing import Protocol
@@ -37,7 +40,9 @@ def normalize_key(key: str) -> str:
     if not sep or kind not in {"domain", "url", "cve", "package", "policy", "indicator", "threat", "mitigation"} or not value:
         raise ValueError("expected typed identifier")
     if kind == "domain":
-        value = value.rstrip(".").encode("idna").decode("ascii").lower()
+        value = value.removesuffix(".").encode("idna").decode("ascii").lower()
+        if len(value)>253 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in value.split(".")):
+            raise ValueError("invalid domain identifier")
     if kind == "cve":
         value = value.upper()
         if not re.fullmatch(r"CVE-\d{4}-\d{4,}", value):
@@ -90,22 +95,44 @@ INSERT OR IGNORE INTO revision VALUES(1,0);
 """
 
 
+def serialized(method):
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self._lock:
+            return method(self, *args, **kwargs)
+    return call
+
+
 class KnowledgeStore:
     """Single-workspace SQLite store; use a single writer, separate reader connections."""
 
     def __init__(self, path=":memory:", embedder: Embedder | None = None):
-        self.db = sqlite3.connect(path, timeout=3)
+        self._lock = threading.RLock()
+        self.db = sqlite3.connect(path, timeout=3, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
         self.embedder = embedder
 
+    @contextmanager
+    def transaction(self):
+        self.db.execute("SAVEPOINT store_write")
+        try:
+            yield
+            self.db.execute("RELEASE store_write")
+        except BaseException:
+            self.db.execute("ROLLBACK TO store_write")
+            self.db.execute("RELEASE store_write")
+            raise
+
+    @serialized
     def close(self):
         self.db.close()
 
+    @serialized
     def ingest(self, ev: Evidence, *, exact_keys=(), entities=(), edges=()):
         """Trusted/reviewed ingestion only. Replace one evidence record atomically."""
-        if not ev.id or not ev.scope or not ev.source or not ev.text or len(ev.text)>8192 or ev.observed_at>=ev.expires_at:
+        if type(ev.verified) is not bool or ev.observed_at < 0 or not ev.id or not ev.scope or not ev.source or not ev.text or len(ev.text)>8192 or ev.observed_at>=ev.expires_at:
             raise ValueError("invalid evidence")
         exact = {normalize_key(k) for k in exact_keys}
         attached = {normalize_key(k) for k in entities} | exact
@@ -119,7 +146,7 @@ class KnowledgeStore:
         if len(attached)>64 or len(relations)>64:
             raise ValueError("evidence graph budget exceeded")
         vector = pack(unit(self.embedder.encode(ev.text, query=False))) if self.embedder else None
-        with self.db:
+        with self.transaction():
             self.db.execute("DELETE FROM evidence_fts WHERE id=?", (ev.id,))
             self.db.execute("DELETE FROM evidence WHERE id=?", (ev.id,))
             self.db.execute("INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?,?)",
@@ -131,12 +158,14 @@ class KnowledgeStore:
             self.db.executemany("INSERT OR IGNORE INTO edge VALUES(?,?,?,?)",relations)
             self.db.execute("UPDATE revision SET version=version+1 WHERE id=1")
 
+    @serialized
     def revoke(self, evidence_id):
-        with self.db:
+        with self.transaction():
             self.db.execute("DELETE FROM evidence_fts WHERE id=?", (evidence_id,))
             self.db.execute("DELETE FROM evidence WHERE id=?", (evidence_id,))
             self.db.execute("UPDATE revision SET version=version+1 WHERE id=1")
 
+    @serialized
     def search(self, query="", *, keys=(), scope, mode="hybrid_graph", top_k=5,
                now=None, hops=2, max_nodes=20, max_vector_rows=10000, min_cosine=0.0):
         """Read-only retrieval. Graph associations and similarity are not verified target matches."""
@@ -202,7 +231,7 @@ class KnowledgeStore:
                 rows=db.execute("SELECT e.id FROM evidence_fts JOIN evidence e ON e.id=evidence_fts.id WHERE evidence_fts MATCH ? AND "+valid+" ORDER BY bm25(evidence_fts),e.id LIMIT ?",(expression,*args,limit))
                 fuse([r[0] for r in rows],"lexical")
         if vector is not None:
-            rows=db.execute("SELECT e.id,e.vector FROM evidence e WHERE "+valid+" AND e.model_id=? AND e.vector IS NOT NULL LIMIT ?",(*args,self.embedder.model_id,max_vector_rows+1)).fetchall()
+            rows=db.execute("SELECT e.id,e.vector FROM evidence e WHERE "+valid+" AND e.model_id=? AND e.vector IS NOT NULL ORDER BY e.id LIMIT ?",(*args,self.embedder.model_id,max_vector_rows+1)).fetchall()
             if len(rows)>max_vector_rows:
                 dense_status="budget_exceeded"
             elif not rows:
