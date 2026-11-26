@@ -1,0 +1,372 @@
+"""Frozen shared contracts for MIRA (Milestone M01).
+
+All planes (Data, Intelligence, Knowledge, Control, Infrastructure) communicate
+through these typed Pydantic v2 models and stable enums.
+
+Rules:
+- Model output (SecurityAssessment) never grants permissions.
+- WARN holds or rejects the protected flow; it must never silently become ALLOW.
+- Request and response execution states are tracked separately.
+- Raw credentials, cookies, Authorization headers, private prompts, and full
+  traffic payloads must never appear in persisted Telemetry / SecurityEvent /
+  ExecutionReceipt records.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Decision(str, Enum):
+    ALLOW = "ALLOW"
+    WARN = "WARN"
+    DENY = "DENY"
+
+
+class InspectionStatus(str, Enum):
+    INSPECTED = "INSPECTED"
+    PARTIALLY_INSPECTED = "PARTIALLY_INSPECTED"
+    METADATA_ONLY = "METADATA_ONLY"
+    NOT_INSPECTED = "NOT_INSPECTED"
+    UNSUPPORTED = "UNSUPPORTED"
+
+
+class AssessmentLabel(str, Enum):
+    BENIGN = "BENIGN"
+    SUSPICIOUS = "SUSPICIOUS"
+    UNKNOWN = "UNKNOWN"
+
+
+class SecurityCategory(str, Enum):
+    PHISHING = "PHISHING"
+    PROMPT_INJECTION = "PROMPT_INJECTION"
+    SECRET_EXPOSURE = "SECRET_EXPOSURE"
+    SENSITIVE_DATA_TRANSFER = "SENSITIVE_DATA_TRANSFER"
+    UNAUTHORIZED_DESTINATION = "UNAUTHORIZED_DESTINATION"
+    MALICIOUS_INDICATOR = "MALICIOUS_INDICATOR"
+    SUSPICIOUS_CONTENT = "SUSPICIOUS_CONTENT"
+    UNKNOWN = "UNKNOWN"
+
+
+class Direction(str, Enum):
+    REQUEST = "REQUEST"
+    RESPONSE = "RESPONSE"
+
+
+class ExecutionOutcome(str, Enum):
+    FORWARDED = "FORWARDED"
+    BLOCKED_BEFORE_UPSTREAM = "BLOCKED_BEFORE_UPSTREAM"
+    HELD_WARN = "HELD_WARN"
+    DELIVERED_TO_CLIENT = "DELIVERED_TO_CLIENT"
+    WITHHELD_FROM_CLIENT = "WITHHELD_FROM_CLIENT"
+    ERROR_FAIL_CLOSED = "ERROR_FAIL_CLOSED"
+    PASSTHROUGH_UNSUPPORTED = "PASSTHROUGH_UNSUPPORTED"
+
+
+class TrustStatus(str, Enum):
+    UNKNOWN = "UNKNOWN"
+    STALE = "STALE"
+    HIGH_CONCERN = "HIGH_CONCERN"
+    REVIEW = "REVIEW"
+    HIGHER_OBSERVED_TRUST = "HIGHER_OBSERVED_TRUST"
+    OVERRIDDEN_MALICIOUS = "OVERRIDDEN_MALICIOUS"
+
+
+class RetrievalMode(str, Enum):
+    EXACT = "exact"
+    LEXICAL = "lexical"
+    SEMANTIC = "semantic"
+    HYBRID = "hybrid"
+    GRAPH = "graph"
+    HYBRID_GRAPH = "hybrid_graph"
+
+
+class TrafficFeatures(BaseModel):
+    """Sanitized features extracted from an HTTP(S) request or response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    flow_id: str
+    direction: Direction
+    http_method: str
+    scheme: str
+    canonical_host: str
+    port: int
+    path_summary: str = Field(
+        default="/",
+        description="Path without sensitive query parameter values.",
+    )
+    canonical_origin: str
+    content_type: str = ""
+    status_code: Optional[int] = None
+    payload_bytes: int = 0
+    is_compressed: bool = False
+    is_chunked: bool = False
+    is_streaming: bool = False
+    is_binary: bool = False
+    redirect_target_host: Optional[str] = None
+    deterministic_flags: list[str] = Field(default_factory=list)
+    sanitized_excerpt: str = Field(
+        default="",
+        max_length=2048,
+        description="In-memory redacted excerpt for smart-path inspection only; never persisted.",
+    )
+    inspection_status: InspectionStatus = InspectionStatus.NOT_INSPECTED
+    timing_ms: float = 0.0
+
+
+class TrafficFlow(BaseModel):
+    """Primary bidirectional flow contract tracking request and response states separately."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    flow_id: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    canonical_host: str
+    canonical_origin: str
+    http_method: str
+    content_type: str = ""
+    status_code: Optional[int] = None
+
+    # Request lifecycle flags
+    request_observed: bool = False
+    request_inspected: bool = False
+    request_forwarded: bool = False
+    request_blocked: bool = False
+    request_bytes_observed: int = 0
+    request_bytes_forwarded: int = 0
+
+    # Response lifecycle flags
+    response_observed: bool = False
+    response_inspected: bool = False
+    response_delivered: bool = False
+    response_withheld: bool = False
+    response_bytes_observed: int = 0
+    response_bytes_delivered: int = 0
+
+    # Inspection, policy, and version metadata
+    inspection_coverage: InspectionStatus = InspectionStatus.NOT_INSPECTED
+    request_decision: Optional[Decision] = None
+    response_decision: Optional[Decision] = None
+    decision_reason: str = ""
+    reason_codes: list[str] = Field(default_factory=list)
+    policy_version: str = "0.1.0"
+    knowledge_version: int = 0
+    model_version: str = "none"
+    execution_outcome: ExecutionOutcome = ExecutionOutcome.ERROR_FAIL_CLOSED
+    model_invoked: bool = False
+    cache_hit: bool = False
+    latency_ms: float = 0.0
+
+
+class SecurityObservation(BaseModel):
+    """Sanitized transient observation passed into intelligence/policy evaluation."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    flow_id: str
+    direction: Direction
+    features: TrafficFeatures
+    exact_keys: list[str] = Field(default_factory=list)
+    matched_rule_ids: list[str] = Field(default_factory=list)
+    categories: list[SecurityCategory] = Field(default_factory=list)
+    requires_body_inspection: bool = False
+    requires_semantic_check: bool = False
+
+
+class SecurityEvidence(BaseModel):
+    """Verified or reviewed security evidence record in the Knowledge Graph."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_id: str
+    source: str
+    source_reference: str = ""
+    scope: str = "*"
+    observed_at: int
+    expires_at: int
+    verification_state: Literal["verified", "unverified", "revoked"] = "verified"
+    knowledge_version: int = 0
+    normalized_fact: str
+    signed_value: float = Field(default=0.0, ge=-1.0, le=1.0)
+    reliability: float = Field(default=0.8, ge=0.0, le=1.0)
+    severity_weight: float = Field(default=1.0, ge=0.0, le=10.0)
+
+
+class RetrievalQuery(BaseModel):
+    """Query contract for the Hybrid GraphRAG retrieval engine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query: str = ""
+    keys: list[str] = Field(default_factory=list)
+    scope: str = "default"
+    mode: RetrievalMode = RetrievalMode.HYBRID_GRAPH
+    top_k: int = Field(default=5, ge=1, le=50)
+    hops: int = Field(default=2, ge=0, le=2)
+    max_nodes: int = Field(default=20, ge=1, le=100)
+    min_cosine: float = Field(default=0.0, ge=-1.0, le=1.0)
+
+
+class RetrievalHit(BaseModel):
+    """Single evidence hit returned by RetrievalResult."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    scope: str
+    text: str
+    source: str
+    observed_at: int
+    expires_at: int
+    channels: list[str] = Field(default_factory=list)
+    exact_keys: list[str] = Field(default_factory=list)
+    graph_path: list[dict] = Field(default_factory=list)
+    rank_score: float = 0.0
+
+
+class RetrievalResult(BaseModel):
+    """Output contract of the Hybrid GraphRAG retrieval engine."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    hits: list[RetrievalHit] = Field(default_factory=list)
+    direct_matches: list[dict] = Field(default_factory=list)
+    semantic_status: str = "unavailable"
+    graph_truncated: bool = False
+    version: Optional[int] = None
+    latency_ms: float = 0.0
+
+
+class TrustProfile(BaseModel):
+    """Dynamic Trust Score profile for a destination scope (heuristic, not safety probability)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scope: str
+    trust_score: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    evidence_coverage: float = Field(default=0.0, ge=0.0, le=1.0)
+    status: TrustStatus = TrustStatus.UNKNOWN
+    last_verified: Optional[int] = None
+    expires_at: Optional[int] = None
+    evidence_ids: list[str] = Field(default_factory=list)
+    knowledge_version: int = 0
+    change_reason: str = "insufficient_evidence"
+    override_active: bool = False
+
+
+class SecurityAssessment(BaseModel):
+    """Structured output from Qwen3.5-0.8B semantic classifier. Advisory only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    risk: SecurityCategory = SecurityCategory.UNKNOWN
+    assessment: AssessmentLabel = AssessmentLabel.UNKNOWN
+    evidence_ids: list[str] = Field(default_factory=list)
+    reason_code: str = "ABSTAIN_INSUFFICIENT_EVIDENCE"
+    model_version: str = "none"
+    prompt_version: str = "none"
+    latency_ms: float = 0.0
+    valid_schema: bool = True
+
+
+class PolicyDecision(BaseModel):
+    """Authoritative deterministic policy outcome. Model cannot override or grant ALLOW."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Decision
+    direction: Direction
+    categories: list[SecurityCategory] = Field(default_factory=list)
+    reason_codes: list[str] = Field(default_factory=list)
+    matched_rule_ids: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    inspection_coverage: InspectionStatus = InspectionStatus.NOT_INSPECTED
+    policy_version: str = "0.1.0"
+    knowledge_version: int = 0
+    model_version: str = "none"
+    requires_hold: bool = False
+    safe_resolution: str = ""
+
+    def effective_blocks_flow(self) -> bool:
+        """WARN and DENY both prevent unapproved flow continuation."""
+        return self.decision in (Decision.DENY, Decision.WARN)
+
+
+class ExecutionReceipt(BaseModel):
+    """Immutable sanitized audit receipt for a request or response decision."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    receipt_id: str
+    flow_id: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    direction: Direction
+    canonical_host: str
+    http_method: str
+    decision: Decision
+    execution_outcome: ExecutionOutcome
+    inspection_coverage: InspectionStatus
+    reason_codes: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    policy_version: str
+    knowledge_version: int
+    model_version: str
+
+
+class SecurityEvent(BaseModel):
+    """Sanitized event record for dashboard investigation and SQLite persistence."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: str
+    flow_id: str
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    canonical_host: str
+    http_method: str
+    content_type: str = ""
+    status_code: Optional[int] = None
+    request_decision: Optional[Decision] = None
+    response_decision: Optional[Decision] = None
+    execution_outcome: ExecutionOutcome
+    inspection_coverage: InspectionStatus
+    categories: list[SecurityCategory] = Field(default_factory=list)
+    reason_codes: list[str] = Field(default_factory=list)
+    matched_rule_ids: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+    model_invoked: bool = False
+    model_version: str = "none"
+    cache_hit: bool = False
+    latency_ms: float = 0.0
+    safe_resolution: str = ""
+
+
+class ResourceMetrics(BaseModel):
+    """Runtime resource and throughput telemetry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    active_flows: int = 0
+    queue_depth: int = 0
+    cpu_percent: float = 0.0
+    ram_mb: float = 0.0
+    db_size_bytes: int = 0
+    wal_size_bytes: int = 0
+    observed_flows: int = 0
+    forwarded_requests: int = 0
+    blocked_requests: int = 0
+    delivered_responses: int = 0
+    withheld_responses: int = 0
+    warn_count: int = 0
+    unsupported_count: int = 0
+    model_invocations: int = 0
+    model_failures: int = 0
+    cache_hits: int = 0
+    cache_misses: int = 0
+    dropped_telemetry: int = 0
+    p50_latency_ms: float = 0.0
+    p95_latency_ms: float = 0.0
