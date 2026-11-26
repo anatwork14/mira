@@ -123,19 +123,35 @@ class AdaptiveSecurityRouter:
         while len(self._cache) > self.limits.max_cache_entries:
             self._cache.popitem(last=False)
 
+    _AMBIGUOUS_CUES = (
+        "password",
+        "login",
+        "verify",
+        "urgent",
+        "suspended",
+        "instruction",
+        "ignore",
+        "mat khau",
+        "xac minh",
+        "khan cap",
+        "<form",
+    )
+
     def _should_invoke_smart_path(self, obs: SecurityObservation, fast_decision: PolicyDecision) -> bool:
         if fast_decision.decision == Decision.DENY:
             return False
         if obs.requires_semantic_check:
             return True
-        # Eligible ambiguous text payloads on smart path when classifier is configured
+        if fast_decision.decision == Decision.WARN:
+            return True
         if (
             self.classifier is not None
             and obs.features.inspection_status == InspectionStatus.INSPECTED
-            and bool(obs.features.sanitized_excerpt.strip())
             and obs.direction == Direction.RESPONSE
         ):
-            return True
+            lower = obs.features.sanitized_excerpt.lower()
+            if any(cue in lower for cue in self._AMBIGUOUS_CUES):
+                return True
         return False
 
     def route(
