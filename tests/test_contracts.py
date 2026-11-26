@@ -26,6 +26,15 @@ from mira.contracts import (
     VulnerabilityStatus,
     DownloadFeatures,
     EntityResolutionResult,
+    AdaptiveRetrievalTelemetry,
+    ContextualTrustProfile,
+    ObservationEvent,
+    PolicySimDiff,
+    SecurityCase,
+    SessionContext,
+    SufficiencyResult,
+    SufficiencyStatus,
+    TemporalSignal,
 )
 
 
@@ -150,6 +159,19 @@ class ContractTests(unittest.TestCase):
             policy_reasons=["KNOWN_VULNERABLE_VERSION"],
         )
         for model in (df, er, va, stb):
+            reloaded = type(model).model_validate_json(model.model_dump_json())
+            self.assertEqual(reloaded, model)
+
+    def test_phase6b_temporal_contracts_roundtrip(self):
+        sr = SufficiencyResult(query_class="software_download", status=SufficiencyStatus.PARTIAL, missing_fields=["artifact_integrity"], requires_hold=True)
+        art = AdaptiveRetrievalTelemetry(selected_path="exact+graph", exact_count=1, graph_count=2, sufficiency_status=SufficiencyStatus.SUFFICIENT)
+        sc = SessionContext(session_id="sess-1", client_id="lab-client", identity_assurance="CONTROLLED", created_at=100, expires_at=400, is_verified=True)
+        oe = ObservationEvent(event_id="oe-1", flow_id="f-1", session_id="sess-1", node_type="REQUEST", canonical_host="target.local", direction=Direction.REQUEST, decision=Decision.ALLOW, observed_at=100, expires_at=400)
+        ts = TemporalSignal(pattern_id="TEMP_SUSPICIOUS_INBOUND_THEN_EXFIL", session_id="sess-1", severity="HIGH", evidence_flow_ids=["f-1", "f-2"], summary="Suspicious response followed by outbound transfer", observed_at=110, expires_at=410)
+        ctp = ContextualTrustProfile(scope="target.local", destination_trust=TrustProfile(scope="target.local"), temporal_risk_signals=[ts])
+        case = SecurityCase(case_id="case-1", session_scope="sess-1", destination_scope="target.local", flow_ids=["f-1"], epistemic_label="POLICY_VIOLATION", review_status="pending-review")
+        psd = PolicySimDiff(flow_id="f-1", canonical_host="target.local", current_decision=Decision.ALLOW, candidate_decision=Decision.WARN, change_type="NEWLY_HELD")
+        for model in (sr, art, sc, oe, ts, ctp, case, psd):
             reloaded = type(model).model_validate_json(model.model_dump_json())
             self.assertEqual(reloaded, model)
 

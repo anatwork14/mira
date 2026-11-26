@@ -82,6 +82,7 @@ class RetrievalMode(str, Enum):
     HYBRID = "hybrid"
     GRAPH = "graph"
     HYBRID_GRAPH = "hybrid_graph"
+    ADAPTIVE = "adaptive"
 
 
 class TrafficFeatures(BaseModel):
@@ -453,4 +454,151 @@ class SoftwareTrustBreakdown(BaseModel):
     action_authorized: bool = False
     decision: Decision = Decision.WARN
     policy_reasons: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Phase 6B — Temporal & Adaptive Security Intelligence Contracts
+# ---------------------------------------------------------------------------
+
+
+class SufficiencyStatus(str, Enum):
+    SUFFICIENT = "SUFFICIENT"
+    PARTIAL = "PARTIAL"
+    CONFLICTING = "CONFLICTING"
+    UNKNOWN = "UNKNOWN"
+
+
+class SufficiencyResult(BaseModel):
+    """Deterministic task-specific evidence sufficiency evaluation (T02)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    query_class: str
+    status: SufficiencyStatus = SufficiencyStatus.UNKNOWN
+    missing_fields: list[str] = Field(default_factory=list)
+    conflicting_evidence_ids: list[str] = Field(default_factory=list)
+    requires_more_retrieval: bool = False
+    requires_hold: bool = False
+    reason: str = ""
+
+
+class AdaptiveRetrievalTelemetry(BaseModel):
+    """Telemetry emitted by Graph-first Adaptive Retrieval (T01)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    selected_path: str
+    exact_count: int = 0
+    graph_count: int = 0
+    bm25_invoked: bool = False
+    semantic_invoked: bool = False
+    sufficiency_status: SufficiencyStatus = SufficiencyStatus.UNKNOWN
+    latency_ms: float = 0.0
+    cache_hit: bool = False
+    knowledge_version: int = 0
+
+
+class SessionContext(BaseModel):
+    """Verified or isolated session context (T04). Never derived from IP alone."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    client_id: str = "UNKNOWN"
+    agent_id: str = "UNKNOWN"
+    identity_assurance: Literal["VERIFIED", "CONTROLLED", "UNVERIFIED", "MISSING"] = "MISSING"
+    created_at: int
+    expires_at: int
+    is_verified: bool = False
+
+
+class ObservationEvent(BaseModel):
+    """Sanitized bounded event in the Temporal Observation Graph (T03). No raw payloads."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: str
+    flow_id: str
+    session_id: str
+    node_type: Literal[
+        "REQUEST", "RESPONSE", "DESTINATION", "DOWNLOAD", "UPLOAD",
+        "FINDING", "DECISION", "SESSION", "TASK", "INCIDENT_CANDIDATE",
+    ]
+    canonical_host: str
+    direction: Optional[Direction] = None
+    decision: Optional[Decision] = None
+    reason_codes: list[str] = Field(default_factory=list)
+    indicator_keys: list[str] = Field(default_factory=list)
+    observed_at: int
+    expires_at: int
+
+
+class TemporalSignal(BaseModel):
+    """Lightweight temporal sequence risk signal (T05). Risk signal only, never proof."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pattern_id: str
+    session_id: str
+    severity: Literal["LOW", "MEDIUM", "HIGH"] = "MEDIUM"
+    evidence_flow_ids: list[str] = Field(default_factory=list)
+    summary: str
+    observed_at: int
+    expires_at: int
+
+
+class ContextualTrustProfile(BaseModel):
+    """Multi-dimensional Contextual Trust (T07). Never collapsed into an unconditional allow."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scope: str
+    destination_trust: TrustProfile
+    software_version_trust: Optional[TrustProfile] = None
+    artifact_integrity: Literal["VERIFIED", "UNVERIFIED", "MISMATCH", "UNKNOWN"] = "UNKNOWN"
+    identity_assurance: Literal["VERIFIED", "CONTROLLED", "UNVERIFIED", "MISSING"] = "MISSING"
+    evidence_coverage: float = Field(default=0.0, ge=0.0, le=1.0)
+    current_action_risk: AssessmentLabel = AssessmentLabel.UNKNOWN
+    temporal_risk_signals: list[TemporalSignal] = Field(default_factory=list)
+    action_authorized: bool = False
+    change_reasons: list[str] = Field(default_factory=list)
+
+
+class SecurityCase(BaseModel):
+    """Grouped Security Inbox case and incident timeline (T08)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    case_id: str
+    session_scope: str
+    destination_scope: str
+    flow_ids: list[str] = Field(default_factory=list)
+    timeline: list[dict] = Field(default_factory=list)
+    verified_evidence_ids: list[str] = Field(default_factory=list)
+    findings: list[str] = Field(default_factory=list)
+    execution_outcomes: list[ExecutionOutcome] = Field(default_factory=list)
+    policy_version: str = "0.1.0"
+    trust_context: str = "UNKNOWN"
+    epistemic_label: Literal[
+        "OBSERVATION", "SUSPICION", "POLICY_VIOLATION", "VERIFIED_EVIDENCE", "CONFIRMED_INCIDENT"
+    ] = "OBSERVATION"
+    review_status: Literal["pending-review", "resolved", "rejected", "unknown"] = "pending-review"
+    safe_next_step: str = ""
+
+
+class PolicySimDiff(BaseModel):
+    """Shadow policy comparison result (T09). Never alters active enforcement."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    flow_id: str
+    canonical_host: str
+    software_id: Optional[str] = None
+    current_decision: Optional[Decision] = None
+    candidate_decision: Optional[Decision] = None
+    change_type: Literal[
+        "UNCHANGED", "NEWLY_DENIED", "NEWLY_HELD", "NEWLY_ALLOWED", "UNKNOWN"
+    ] = "UNKNOWN"
+    missing_features: list[str] = Field(default_factory=list)
+
 
