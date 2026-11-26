@@ -14,11 +14,14 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
 from mira.contracts import (
+    EntityResolutionResult,
     ResourceMetrics,
     RetrievalMode,
     RetrievalQuery,
     SecurityEvent,
+    SoftwareTrustBreakdown,
     TrustProfile,
+    VulnerabilityAssessment,
 )
 from mira.retrieval import KnowledgeStore
 
@@ -34,6 +37,7 @@ class DashboardState:
     get_metrics: Callable[[], ResourceMetrics] = ResourceMetrics
     get_events: Callable[[int], list[SecurityEvent]] = lambda limit=100: []
     get_trust_profiles: Callable[[], list[TrustProfile]] = lambda: []
+    get_software_passports: Callable[[], list[dict[str, Any]]] = lambda: []
     get_settings: Callable[[], dict[str, Any]] = lambda: {
         "proxy_bind": "127.0.0.1:8080",
         "dashboard_bind": "127.0.0.1:8088",
@@ -100,6 +104,18 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
             if p.scope == scope:
                 return p.model_dump(mode="json")
         raise HTTPException(status_code=404, detail=f"No trust profile for scope: {scope}")
+
+    @app.get("/api/software")
+    def list_software():
+        items = st.get_software_passports()
+        return {"software": items, "count": len(items)}
+
+    @app.get("/api/software/{software_id}")
+    def get_software(software_id: str):
+        for item in st.get_software_passports():
+            if item.get("software_id") == software_id:
+                return item
+        raise HTTPException(status_code=404, detail=f"No software passport for: {software_id}")
 
     @app.get("/api/events")
     def list_events(limit: int = Query(default=100, ge=1, le=500)):

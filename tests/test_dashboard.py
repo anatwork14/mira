@@ -27,6 +27,8 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(client.get("/api/health").json()["status"], "ok")
         self.assertEqual(client.get("/api/overview").json()["metrics"]["observed_flows"], 0)
         self.assertEqual(client.get("/api/trust").json()["count"], 0)
+        self.assertEqual(client.get("/api/software").json()["count"], 0)
+        self.assertEqual(client.get("/api/software/missing").status_code, 404)
         self.assertEqual(client.get("/api/events").json()["count"], 0)
         self.assertEqual(client.get("/api/trust/missing.example").status_code, 404)
         self.assertEqual(
@@ -79,8 +81,25 @@ class DashboardTests(unittest.TestCase):
                         evidence_ids=["E1"],
                     )
                 ],
+                get_software_passports=lambda: [
+                    {
+                        "software_id": "sw:demo-cli",
+                        "software_name": "demo-cli",
+                        "publisher": "Demo Org",
+                        "resolved_version": "1.2.3",
+                        "domain_trust_status": "HIGHER_OBSERVED_TRUST",
+                        "version_trust_status": "HIGH_CONCERN",
+                        "artifact_integrity": "VERIFIED",
+                        "action_authorized": False,
+                        "cve_ids": ["CVE-2026-9999"],
+                    }
+                ],
             )
             client = TestClient(create_app(state))
+
+            sw = client.get("/api/software/sw:demo-cli")
+            self.assertEqual(sw.status_code, 200)
+            self.assertEqual(sw.json()["cve_ids"], ["CVE-2026-9999"])
 
             ov = client.get("/api/overview").json()
             self.assertEqual(ov["metrics"]["blocked_requests"], 2)

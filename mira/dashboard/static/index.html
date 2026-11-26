@@ -43,7 +43,8 @@
     <h1>MIRA Intelligence Hub</h1>
     <nav id="nav">
       <button data-tab="overview" class="active">Overview</button>
-      <button data-tab="trust">Digital Trust Passport</button>
+      <button data-tab="trust">Domain Trust Passport</button>
+      <button data-tab="software">Software Trust Passport</button>
       <button data-tab="events">Security Events</button>
       <button data-tab="knowledge">Knowledge Intelligence</button>
       <button data-tab="settings">Settings &amp; Health</button>
@@ -52,11 +53,12 @@
   <main>
     <section id="tab-overview"></section>
     <section id="tab-trust" class="hidden"></section>
+    <section id="tab-software" class="hidden"></section>
     <section id="tab-events" class="hidden"></section>
     <section id="tab-knowledge" class="hidden">
       <div class="row">
-        <input id="k-query" placeholder="Search query (e.g. credential exposure)" style="flex:1;min-width:220px;" />
-        <input id="k-keys" placeholder="Exact keys (comma-separated, e.g. domain:bad.example)" style="flex:1;min-width:220px;" />
+        <input id="k-query" placeholder="Unified search (domains, software, versions, CVEs, policies)" style="flex:1;min-width:220px;" />
+        <input id="k-keys" placeholder="Exact keys (e.g. domain:bad.example, software:demo, cve:CVE-2026-9999)" style="flex:1;min-width:220px;" />
         <select id="k-mode">
           <option value="hybrid_graph">hybrid_graph</option>
           <option value="exact">exact</option>
@@ -72,7 +74,7 @@
     <section id="tab-settings" class="hidden"></section>
   </main>
   <script>
-    const tabs = ["overview", "trust", "events", "knowledge", "settings"];
+    const tabs = ["overview", "trust", "software", "events", "knowledge", "settings"];
     document.getElementById("nav").addEventListener("click", (e) => {
       if (e.target.tagName !== "BUTTON") return;
       const t = e.target.dataset.tab;
@@ -98,6 +100,11 @@
         const el = document.getElementById("tab-trust");
         if (!res.profiles.length) { el.innerHTML = `<div class="empty">No trust profiles recorded yet.</div>`; return; }
         el.innerHTML = `<table><thead><tr><th>Scope</th><th>Score</th><th>Status</th><th>Coverage</th><th>Reason</th><th>Evidence IDs</th></tr></thead><tbody>${res.profiles.map(p => `<tr><td>${p.scope}</td><td>${p.trust_score ?? "UNKNOWN"}</td><td><span class="badge ${p.status}">${p.status}</span></td><td>${(p.evidence_coverage*100).toFixed(0)}%</td><td>${p.change_reason}</td><td>${p.evidence_ids.join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
+      } else if (t === "software") {
+        const res = await fetch("/api/software").then(r => r.json());
+        const el = document.getElementById("tab-software");
+        if (!res.software.length) { el.innerHTML = `<div class="empty">No software passports recorded yet.</div>`; return; }
+        el.innerHTML = `<table><thead><tr><th>Software</th><th>Publisher</th><th>Version</th><th>Domain Trust</th><th>Version Trust</th><th>Integrity</th><th>Authorized</th><th>CVEs</th></tr></thead><tbody>${res.software.map(s => `<tr><td>${s.software_name || s.software_id}</td><td>${s.publisher || "UNKNOWN"}</td><td>${s.resolved_version || "UNKNOWN"}</td><td>${s.domain_trust_status || "UNKNOWN"}</td><td>${s.version_trust_status || "UNKNOWN"}</td><td>${s.artifact_integrity || "UNKNOWN"}</td><td><span class="badge ${s.action_authorized ? 'ALLOW' : 'DENY'}">${s.action_authorized ? 'YES' : 'NO'}</span></td><td>${(s.cve_ids || []).join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
       } else if (t === "events") {
         const res = await fetch("/api/events").then(r => r.json());
         const el = document.getElementById("tab-events");
