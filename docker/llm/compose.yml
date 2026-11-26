@@ -1,0 +1,17 @@
+# Standalone CPU runtime. Requires an immutable image digest and verified local model.
+services:
+  mira-llm:
+    image: ${MIRA_LLAMA_IMAGE:?Set an immutable ghcr.io/ggml-org/llama.cpp image@sha256 digest}
+    container_name: mira-llm
+    command: ["--model", "/models/${MIRA_GGUF:?Set GGUF filename relative to models/qwen}", "--alias", "Qwen3.5-0.8B", "--host", "0.0.0.0", "--port", "8080", "--ctx-size", "2048", "--parallel", "1", "--threads", "${MIRA_THREADS:-4}", "--n-gpu-layers", "0", "--jinja", "--chat-template-kwargs", '{"enable_thinking":false}', "--no-cache-prompt", "--cache-ram", "0", "--log-disable", "--offline"]
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ${MIRA_MODELS_ROOT:?Set absolute verified models directory}/qwen:/models:ro
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 4g
+    cpus: 4
+    pids_limit: 128
+    restart: "no"
