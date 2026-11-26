@@ -321,9 +321,10 @@ class AgentAuthManager:
                         reason_code="AUTH_NONCE_REPLAY",
                     )
 
+                nonce_exp = max(ts_now + self.nonce_ttl_seconds, req_ts + self.max_skew_seconds + 1)
                 self._conn.execute(
                     "INSERT INTO used_nonces (agent_id, nonce, expires_at) VALUES (?, ?, ?)",
-                    (agent_id, nonce, ts_now + self.nonce_ttl_seconds),
+                    (agent_id, nonce, nonce_exp),
                 )
                 self._conn.execute("COMMIT")
                 return AuthVerificationResult(

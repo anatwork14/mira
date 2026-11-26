@@ -108,6 +108,9 @@ class AgentPolicyEngine:
             return self._deny(["MANIFEST_AGENT_MISMATCH"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
         if manifest.state != TaskLifecycleState.ACTIVE:
             return self._deny([f"MANIFEST_STATE_{manifest.state.value}"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
+        anc_ok, anc_reason = self.lifecycle_manager.ancestors_valid(manifest.task_id, now=ts)
+        if not anc_ok:
+            return self._deny([anc_reason], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
 
         # 3. Scope checks (domain, origin, method, action, tool)
         try:
@@ -115,7 +118,7 @@ class AgentPolicyEngine:
         except ValueError:
             return self._deny(["INVALID_TARGET_URL"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
 
-        if manifest.allowed_domains and not any(host_matches_scope(norm.canonical_host, d) for d in manifest.allowed_domains):
+        if not manifest.allowed_domains or not any(host_matches_scope(norm.canonical_host, d) for d in manifest.allowed_domains):
             return self._deny(["MANIFEST_DOMAIN_NOT_ALLOWED"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
         if manifest.allowed_origins and norm.canonical_origin.lower() not in {o.lower() for o in manifest.allowed_origins}:
             return self._deny(["MANIFEST_ORIGIN_NOT_ALLOWED"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
@@ -123,7 +126,7 @@ class AgentPolicyEngine:
             return self._deny(["MANIFEST_METHOD_NOT_ALLOWED"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
         if action.lower() not in {a.lower() for a in manifest.allowed_actions}:
             return self._deny(["MANIFEST_ACTION_NOT_ALLOWED"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
-        if tool_name and manifest.allowed_tools and tool_name.lower() not in {t.lower() for t in manifest.allowed_tools}:
+        if tool_name and (not manifest.allowed_tools or tool_name.lower() not in {t.lower() for t in manifest.allowed_tools}):
             return self._deny(["MANIFEST_TOOL_NOT_ALLOWED"], [SecurityCategory.UNAUTHORIZED_DESTINATION], model_version=model_ver)
 
         # 4. Information Flow Control (IFC)

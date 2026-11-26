@@ -55,8 +55,7 @@ class InformationFlowController:
             if _CONFIDENTIAL_RE.search(content_text):
                 if inferred in (DataClass.PUBLIC, DataClass.INTERNAL):
                     inferred = DataClass.CONFIDENTIAL
-                elif inferred == DataClass.UNKNOWN:
-                    inferred = DataClass.CONFIDENTIAL
+                # Never lower UNKNOWN to CONFIDENTIAL (keep conservative UNKNOWN hold)
         return inferred
 
     def evaluate(

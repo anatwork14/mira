@@ -213,3 +213,73 @@ def test_a06_ifc_and_a04_agent_policy_advisory_intent(tmp_path: Path) -> None:
         assert d3.decision == Decision.WARN
         assert d3.requires_hold is True
         assert res3 is None
+
+
+def test_p1_regressions_all_six_findings(tmp_path: Path) -> None:
+    # P1 #1: Empty child allowlists cannot bypass parent restrictions
+    with TaskLifecycleManager(tmp_path / "m1.db", signing_secret="s1") as lm:
+        lm.create_manifest(_base_manifest("p1", "agent-1", now=1000), now=1000)
+        lm.transition_state("p1", TaskLifecycleState.ACTIVE, now=1001)
+        bad_child = _base_manifest("c1", "agent-2", now=1002).model_copy(
+            update={"parent_task_id": "p1", "delegation_depth": 1, "allowed_domains": []}
+        )
+        with pytest.raises(ManifestError):
+            lm.create_manifest(bad_child, now=1002)
+
+    # P1 #2: Revoking parent cascades to child AND blocks child authorization
+    with (
+        AgentAuthManager(tmp_path / "a2.db") as auth,
+        TaskLifecycleManager(tmp_path / "m2.db", signing_secret="s2") as lm,
+        ResourceBudgetEngine(tmp_path / "b2.db") as budgets,
+    ):
+        _, sec2 = auth.register_agent(AgentPrincipal(agent_id="agent-2"), now=1000)
+        lm.create_manifest(_base_manifest("p2", "agent-1", now=1000), now=1000)
+        lm.transition_state("p2", TaskLifecycleState.ACTIVE, now=1001)
+        child = _base_manifest("c2", "agent-2", now=1002).model_copy(
+            update={"parent_task_id": "p2", "delegation_depth": 1, "expires_at": 1250}
+        )
+        lm.create_manifest(child, now=1002)
+        lm.transition_state("c2", TaskLifecycleState.ACTIVE, now=1003)
+        lm.transition_state("p2", TaskLifecycleState.REVOKED, now=1004)
+        assert lm.get_manifest("c2", now=1005).state == TaskLifecycleState.REVOKED
+        eng = AgentPolicyEngine(auth_manager=auth, lifecycle_manager=lm, budget_engine=budgets)
+        hdrs = auth.sign_request(agent_id="agent-2", task_id="c2", method="GET", target="https://api.example.test/ok", timestamp=1005, nonce="n-rev", secret=sec2)
+        dec, res = eng.evaluate(headers=hdrs, method="GET", url="https://api.example.test/ok", data_class=DataClass.PUBLIC, now=1005)
+        assert dec.decision == Decision.DENY
+        assert res is None
+
+    # P1 #3 & #4: Negative reserve/commit, over-reservation commit, and max_bytes_in enforced
+    with ResourceBudgetEngine(tmp_path / "b3.db") as budgets:
+        b = ResourceBudget(max_requests=5, max_bytes_out=100, max_bytes_in=50)
+        with pytest.raises(ValueError):
+            budgets.reserve(task_id="t", agent_id="a", budget=b, requests=-1, now=1000)
+        r = budgets.reserve(task_id="t", agent_id="a", budget=b, requests=1, bytes_out=20, now=1000)
+        with pytest.raises(ValueError):
+            budgets.commit(r.reservation_id, actual_bytes_out=-5, now=1001)
+        with pytest.raises(ValueError):
+            budgets.commit(r.reservation_id, actual_bytes_out=50, now=1001)  # exceeds reserved 20
+        with pytest.raises(ValueError):
+            budgets.commit(r.reservation_id, actual_bytes_out=10, bytes_in=100, now=1001)  # exceeds max_bytes_in 50
+
+    # P1 #5: Nonce retained at least until request_ts + max_skew_seconds
+    with AgentAuthManager(tmp_path / "a5.db", max_skew_seconds=60, nonce_ttl_seconds=1) as auth:
+        _, sec = auth.register_agent(AgentPrincipal(agent_id="a5"), now=1000)
+        hdrs = auth.sign_request(agent_id="a5", task_id="t5", method="GET", target="https://api.example.test/ok", timestamp=1000, nonce="n-skew", secret=sec)
+        assert auth.verify_request(hdrs, method="GET", target="https://api.example.test/ok", now=1000).ok is True
+        # 10s later (> nonce_ttl_seconds=1, still within max_skew_seconds=60) MUST still be rejected as replay
+        r_replay = auth.verify_request(hdrs, method="GET", target="https://api.example.test/ok", now=1010)
+        assert r_replay.ok is False
+        assert r_replay.reason_code == "AUTH_NONCE_REPLAY"
+
+    # P1 #6: CONFIDENTIAL marker never lowers UNKNOWN classification to remove hold
+    ifc = InformationFlowController()
+    mf = _base_manifest("t6", "a6", now=1000).model_copy(update={"max_data_class": DataClass.CONFIDENTIAL})
+    res_ifc = ifc.evaluate(
+        manifest=mf,
+        target_host="api.example.test",
+        declared_class=DataClass.UNKNOWN,
+        content_text="CONFIDENTIAL report",
+    )
+    assert res_ifc.effective_data_class == DataClass.UNKNOWN
+    assert res_ifc.decision == Decision.WARN
+

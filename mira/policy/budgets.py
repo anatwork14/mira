@@ -49,6 +49,7 @@ class ResourceBudgetEngine:
                     reserved_external_calls INTEGER NOT NULL DEFAULT 0,
                     reserved_writes INTEGER NOT NULL DEFAULT 0,
                     reserved_tool_calls INTEGER NOT NULL DEFAULT 0,
+                    max_bytes_in INTEGER NOT NULL DEFAULT 10485760,
                     updated_at INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE TABLE IF NOT EXISTS budget_reservations (
@@ -91,6 +92,8 @@ class ResourceBudgetEngine:
         now: Optional[int] = None,
     ) -> BudgetReservation:
         """Atomically reserve budget before execution via BEGIN IMMEDIATE."""
+        if any(v < 0 for v in (requests, bytes_out, external_calls, writes, tool_calls)):
+            raise ValueError("Budget reservation amounts must be non-negative")
         ts = int(time.time()) if now is None else int(now)
         rid = f"res-{uuid.uuid4().hex[:16]}"
 
@@ -145,10 +148,11 @@ class ResourceBudgetEngine:
                         reserved_external_calls = reserved_external_calls + ?,
                         reserved_writes = reserved_writes + ?,
                         reserved_tool_calls = reserved_tool_calls + ?,
+                        max_bytes_in = ?,
                         updated_at = ?
                     WHERE task_id = ?
                     """,
-                    (requests, bytes_out, external_calls, writes, tool_calls, ts, task_id),
+                    (requests, bytes_out, external_calls, writes, tool_calls, budget.max_bytes_in, ts, task_id),
                 )
                 self._conn.execute(
                     """
@@ -202,6 +206,19 @@ class ResourceBudgetEngine:
                     return BudgetReservation(**dict(r))
 
                 final_bytes_out = r["bytes_out"] if actual_bytes_out is None else int(actual_bytes_out)
+                if final_bytes_out < 0 or int(bytes_in) < 0:
+                    self._conn.execute("ROLLBACK")
+                    raise ValueError("Committed usage amounts must be non-negative")
+                if final_bytes_out > r["bytes_out"]:
+                    self._conn.execute("ROLLBACK")
+                    raise ValueError("Committed actual_bytes_out cannot exceed reserved bytes_out")
+                u = self._conn.execute(
+                    "SELECT bytes_in_used, max_bytes_in FROM budget_usage WHERE task_id = ?",
+                    (r["task_id"],),
+                ).fetchone()
+                if u is not None and (u["bytes_in_used"] + int(bytes_in) > u["max_bytes_in"]):
+                    self._conn.execute("ROLLBACK")
+                    raise ValueError("Committed bytes_in exceeds budget.max_bytes_in")
                 self._conn.execute(
                     """
                     UPDATE budget_usage SET

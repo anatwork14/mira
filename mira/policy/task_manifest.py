@@ -140,18 +140,22 @@ class TaskLifecycleManager:
         if DATA_CLASS_RANK[child.max_data_class] > DATA_CLASS_RANK[parent.max_data_class]:
             raise ManifestError("Child max_data_class cannot exceed parent max_data_class")
 
-        # Domains: every child domain must be covered by a parent domain
+        # Domains: if parent restricts domains, child cannot be empty and every child domain must be covered
         if parent.allowed_domains:
+            if not child.allowed_domains:
+                raise ManifestError("Child allowed_domains cannot be empty when parent restricts domains")
             for d in child.allowed_domains:
                 if not any(host_matches_scope(d, pd) for pd in parent.allowed_domains):
                     raise ManifestError(f"Child domain {d!r} not permitted by parent allowed_domains")
         elif child.allowed_domains:
             raise ManifestError("Child cannot add allowed_domains when parent has none")
 
-        # Origins, methods, tools, actions must be subsets
+        # Origins, methods, tools, actions: if parent is non-empty, child cannot be empty and must be subset
         for field_name in ("allowed_origins", "allowed_methods", "allowed_tools", "allowed_actions"):
             p_set = {v.lower() for v in getattr(parent, field_name)}
             c_set = {v.lower() for v in getattr(child, field_name)}
+            if p_set and not c_set:
+                raise ManifestError(f"Child {field_name} cannot be empty when parent restricts {field_name}")
             if not c_set.issubset(p_set):
                 raise ManifestError(f"Child {field_name} exceeds parent scope")
 
@@ -270,12 +274,62 @@ class TaskLifecycleManager:
                     "UPDATE task_manifests SET state = ?, manifest_json = ? WHERE task_id = ?",
                     (updated.state.value, updated.model_dump_json(), task_id),
                 )
+                # Cascade revocation atomically to all active/created descendants
+                if new_state == TaskLifecycleState.REVOKED:
+                    queue = [task_id]
+                    while queue:
+                        pid = queue.pop(0)
+                        children = self._conn.execute(
+                            "SELECT task_id, manifest_json FROM task_manifests WHERE parent_task_id = ?",
+                            (pid,),
+                        ).fetchall()
+                        for ch in children:
+                            cm = TaskManifest.model_validate_json(ch["manifest_json"])
+                            if cm.state not in TERMINAL_STATES:
+                                rev_child = self.sign_manifest(cm.model_copy(update={"state": TaskLifecycleState.REVOKED}))
+                                self._conn.execute(
+                                    "UPDATE task_manifests SET state = ?, manifest_json = ? WHERE task_id = ?",
+                                    (rev_child.state.value, rev_child.model_dump_json(), ch["task_id"]),
+                                )
+                            queue.append(ch["task_id"])
                 self._conn.execute("COMMIT")
                 return updated
             except Exception:
                 if self._conn.in_transaction:
                     self._conn.execute("ROLLBACK")
                 raise
+
+    def ancestors_valid(self, task_id: str, *, now: Optional[int] = None) -> tuple[bool, str]:
+        """Verify all ancestor manifests are validly signed, ACTIVE, and unexpired."""
+        ts = int(time.time()) if now is None else int(now)
+        visited: set[str] = {task_id}
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT parent_task_id FROM task_manifests WHERE task_id = ?",
+                (task_id,),
+            ).fetchone()
+            if row is None:
+                return False, "MANIFEST_NOT_FOUND"
+            curr_parent = row["parent_task_id"]
+            while curr_parent:
+                if curr_parent in visited:
+                    return False, "MANIFEST_ANCESTOR_CYCLE"
+                visited.add(curr_parent)
+                prow = self._conn.execute(
+                    "SELECT manifest_json FROM task_manifests WHERE task_id = ?",
+                    (curr_parent,),
+                ).fetchone()
+                if prow is None:
+                    return False, "MANIFEST_ANCESTOR_MISSING"
+                pm = TaskManifest.model_validate_json(prow["manifest_json"])
+                if not self.verify_manifest(pm):
+                    return False, "MANIFEST_ANCESTOR_INVALID_SIGNATURE"
+                if pm.expires_at <= ts:
+                    return False, "MANIFEST_ANCESTOR_EXPIRED"
+                if pm.state != TaskLifecycleState.ACTIVE:
+                    return False, f"MANIFEST_ANCESTOR_{pm.state.value}"
+                curr_parent = pm.parent_task_id
+        return True, "ANCESTORS_OK"
 
     def close(self) -> None:
         with self._lock:
