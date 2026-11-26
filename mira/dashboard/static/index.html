@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIRA — Intelligence Hub</title>
+  <style>
+    :root {
+      --bg: #0f1419; --panel: #182028; --border: #2a3642;
+      --text: #e6edf3; --muted: #8b949e; --accent: #38bdf8;
+      --allow: #22c55e; --warn: #f59e0b; --deny: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--border); }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.4px; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    nav button { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+    nav button.active { background: var(--accent); color: #081018; border-color: var(--accent); font-weight: 600; }
+    main { padding: 24px; max-width: 1280px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .card .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .card .val { font-size: 22px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .ALLOW { background: rgba(34,197,94,.18); color: var(--allow); }
+    .WARN { background: rgba(245,158,11,.18); color: var(--warn); }
+    .DENY { background: rgba(239,68,68,.18); color: var(--deny); }
+    .UNKNOWN { background: rgba(139,148,158,.2); color: var(--muted); }
+    .row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    input, select { background: var(--panel); color: var(--text); border: 1px solid var(--border); padding: 8px 10px; border-radius: 6px; font-size: 13px; }
+    button.primary { background: var(--accent); color: #081018; border: none; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--border); border-radius: 8px; }
+    .hidden { display: none; }
+    pre { background: #0b0f14; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MIRA Intelligence Hub</h1>
+    <nav id="nav">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="trust">Digital Trust Passport</button>
+      <button data-tab="events">Security Events</button>
+      <button data-tab="knowledge">Knowledge Intelligence</button>
+      <button data-tab="settings">Settings &amp; Health</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-overview"></section>
+    <section id="tab-trust" class="hidden"></section>
+    <section id="tab-events" class="hidden"></section>
+    <section id="tab-knowledge" class="hidden">
+      <div class="row">
+        <input id="k-query" placeholder="Search query (e.g. credential exposure)" style="flex:1;min-width:220px;" />
+        <input id="k-keys" placeholder="Exact keys (comma-separated, e.g. domain:bad.example)" style="flex:1;min-width:220px;" />
+        <select id="k-mode">
+          <option value="hybrid_graph">hybrid_graph</option>
+          <option value="exact">exact</option>
+          <option value="lexical">lexical</option>
+          <option value="semantic">semantic</option>
+          <option value="hybrid">hybrid</option>
+          <option value="graph">graph</option>
+        </select>
+        <button class="primary" onclick="runSearch()">Search</button>
+      </div>
+      <div id="k-results"><div class="empty">Run a query across the verified Knowledge Graph.</div></div>
+    </section>
+    <section id="tab-settings" class="hidden"></section>
+  </main>
+  <script>
+    const tabs = ["overview", "trust", "events", "knowledge", "settings"];
+    document.getElementById("nav").addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") return;
+      const t = e.target.dataset.tab;
+      document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+      tabs.forEach(x => document.getElementById("tab-" + x).classList.toggle("hidden", x !== t));
+      loadTab(t);
+    });
+    async function loadTab(t) {
+      if (t === "overview") {
+        const res = await fetch("/api/overview").then(r => r.json());
+        const m = res.metrics, d = res.derived;
+        const cards = [
+          ["Observed Flows", m.observed_flows], ["Forwarded Requests", m.forwarded_requests],
+          ["Blocked Requests", m.blocked_requests], ["Delivered Responses", m.delivered_responses],
+          ["Withheld Responses", m.withheld_responses], ["Warnings", m.warn_count],
+          ["Unsupported", m.unsupported_count], ["LLM Invocation Rate", (d.llm_invocation_rate*100).toFixed(1)+"%"],
+          ["Cache Hit Rate", (d.cache_hit_rate*100).toFixed(1)+"%"], ["p50 / p95 (ms)", `${m.p50_latency_ms} / ${m.p95_latency_ms}`],
+          ["RAM (MB)", m.ram_mb], ["DB + WAL (KB)", Math.round((m.db_size_bytes + m.wal_size_bytes)/1024)]
+        ];
+        document.getElementById("tab-overview").innerHTML = `<div class="grid">${cards.map(([l,v]) => `<div class="card"><div class="label">${l}</div><div class="val">${v}</div></div>`).join("")}</div>`;
+      } else if (t === "trust") {
+        const res = await fetch("/api/trust").then(r => r.json());
+        const el = document.getElementById("tab-trust");
+        if (!res.profiles.length) { el.innerHTML = `<div class="empty">No trust profiles recorded yet.</div>`; return; }
+        el.innerHTML = `<table><thead><tr><th>Scope</th><th>Score</th><th>Status</th><th>Coverage</th><th>Reason</th><th>Evidence IDs</th></tr></thead><tbody>${res.profiles.map(p => `<tr><td>${p.scope}</td><td>${p.trust_score ?? "UNKNOWN"}</td><td><span class="badge ${p.status}">${p.status}</span></td><td>${(p.evidence_coverage*100).toFixed(0)}%</td><td>${p.change_reason}</td><td>${p.evidence_ids.join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
+      } else if (t === "events") {
+        const res = await fetch("/api/events").then(r => r.json());
+        const el = document.getElementById("tab-events");
+        if (!res.events.length) { el.innerHTML = `<div class="empty">No security events recorded yet.</div>`; return; }
+        el.innerHTML = `<table><thead><tr><th>Flow</th><th>Host</th><th>Method</th><th>Req / Resp</th><th>Outcome</th><th>Coverage</th><th>Reasons</th></tr></thead><tbody>${res.events.map(ev => `<tr><td>${ev.flow_id}</td><td>${ev.canonical_host}</td><td>${ev.http_method}</td><td><span class="badge ${ev.request_decision || 'UNKNOWN'}">${ev.request_decision || '—'}</span> / <span class="badge ${ev.response_decision || 'UNKNOWN'}">${ev.response_decision || '—'}</span></td><td>${ev.execution_outcome}</td><td>${ev.inspection_coverage}</td><td>${ev.reason_codes.join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
+      } else if (t === "settings") {
+        const res = await fetch("/api/settings").then(r => r.json());
+        document.getElementById("tab-settings").innerHTML = `<div class="card"><h3>System Configuration &amp; Boundaries</h3><pre>${JSON.stringify(res, null, 2)}</pre></div>`;
+      }
+    }
+    async function runSearch() {
+      const q = document.getElementById("k-query").value;
+      const keysRaw = document.getElementById("k-keys").value.trim();
+      const keys = keysRaw ? keysRaw.split(",").map(s => s.trim()).filter(Boolean) : [];
+      const mode = document.getElementById("k-mode").value;
+      const r = await fetch("/api/knowledge/search", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ query: q, keys, mode, scope: "demo" })
+      });
+      const data = await r.json();
+      const el = document.getElementById("k-results");
+      if (!r.ok) { el.innerHTML = `<div class="empty">Error: ${data.detail}</div>`; return; }
+      if (!data.hits.length) { el.innerHTML = `<div class="empty">No hits (semantic_status: ${data.semantic_status}, version: ${data.version}).</div>`; return; }
+      el.innerHTML = `<p style="color:var(--muted);font-size:12px;">semantic_status=${data.semantic_status} | knowledge_version=${data.version} | graph_truncated=${data.graph_truncated}</p>` +
+        `<table><thead><tr><th>ID</th><th>Fact</th><th>Channels</th><th>Source</th></tr></thead><tbody>${data.hits.map(h => `<tr><td>${h.id}</td><td>${h.text}</td><td>${h.channels.join(", ")}</td><td>${h.source}</td></tr>`).join("")}</tbody></table>`;
+    }
+    loadTab("overview");
+  </script>
+</body>
+</html>
