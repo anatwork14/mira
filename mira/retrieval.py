@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import math
+import ipaddress
+from urllib.parse import urlsplit, urlunsplit
 import re
 import sqlite3
 import struct
@@ -14,7 +16,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 MODES = {"exact", "lexical", "semantic", "hybrid", "graph", "hybrid_graph"}
-RELATIONS = {"MATCHES", "AFFECTS", "DESCRIBED_BY", "MITIGATED_BY", "RESTRICTED_BY", "RELATED_TO"}
+ENTITY_TYPES = {"domain", "origin", "url", "ip", "software", "release", "artifact", "publisher", "package", "cve", "threat", "policy", "department", "os", "evidence", "mitigation", "indicator"}
+RELATIONS = {"MATCHES", "AFFECTS", "DESCRIBED_BY", "MITIGATED_BY", "RESTRICTED_BY", "RELATED_TO",
+             "HOSTED_ON", "DISTRIBUTES", "OFFICIAL_SOURCE_FOR", "VERSION_OF", "PUBLISHED_BY",
+             "AFFECTED_BY", "FIXED_IN", "GOVERNED_BY", "APPLIES_TO", "SUPPORTED_BY"}
 GLOBAL = "*"
 
 
@@ -35,17 +40,53 @@ class Evidence:
 
 
 def normalize_key(key: str) -> str:
-    """Typed, exact identifiers. Caller must canonicalize URL/package identities."""
+    """Canonical typed identifiers; entity association never conveys trust.
+
+    Opaque software/package/release IDs retain case and ecosystem identity. URL
+    paths and queries remain exact; only scheme/host/default ports normalize.
+    """
+    if not isinstance(key, str) or len(key)>4096 or key != key.strip() or any(ord(c)<32 or ord(c)==127 for c in key):
+        raise ValueError("invalid identifier")
     kind, sep, value = key.partition(":")
-    if not sep or kind not in {"domain", "url", "cve", "package", "policy", "indicator", "threat", "mitigation"} or not value:
+    if not sep or kind not in ENTITY_TYPES or not value:
         raise ValueError("expected typed identifier")
     if kind == "domain":
         value = value.removesuffix(".").encode("idna").decode("ascii").lower()
         if len(value)>253 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in value.split(".")):
             raise ValueError("invalid domain identifier")
+    if kind == "ip":
+        if "%" in value:
+            raise ValueError("scoped IP identifiers unsupported")
+        value = ipaddress.ip_address(value).compressed
+    if kind in {"origin", "url"}:
+        if any(c.isspace() for c in value) or "\\" in value:
+            raise ValueError("ambiguous URL identifier")
+        parsed = urlsplit(value)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.fragment:
+            raise ValueError("HTTP(S) URL without credentials/fragment required")
+        host = parsed.hostname
+        try:
+            host = ipaddress.ip_address(host).compressed
+            if "%" in host:
+                raise ValueError("scoped IP unsupported")
+        except ValueError:
+            host = normalize_key("domain:"+host).split(":",1)[1]
+        host = "["+host+"]" if ":" in host else host
+        port = parsed.port
+        if port is not None and not 1<=port<=65535:
+            raise ValueError("invalid port")
+        scheme = parsed.scheme.lower()
+        netloc = host + (":"+str(port) if port and port != {"http":80,"https":443}[scheme] else "")
+        if kind == "origin" and (parsed.path not in {"", "/"} or parsed.query):
+            raise ValueError("origin must not contain path/query")
+        value = urlunsplit((scheme,netloc,"" if kind=="origin" else parsed.path or "/",parsed.query,""))
+    if kind == "artifact" and value.lower().startswith("sha256:"):
+        if not re.fullmatch(r"sha256:[0-9a-fA-F]{64}",value,re.I):
+            raise ValueError("invalid SHA256 artifact")
+        value = value.lower()
     if kind == "cve":
         value = value.upper()
-        if not re.fullmatch(r"CVE-\d{4}-\d{4,}", value):
+        if not re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,}", value):
             raise ValueError("invalid CVE identifier")
     return kind + ":" + value
 
@@ -90,6 +131,7 @@ CREATE TABLE IF NOT EXISTS edge(
  PRIMARY KEY(src,dst,relation,evidence_id)
 );
 CREATE INDEX IF NOT EXISTS edge_ev ON edge(evidence_id);
+CREATE TABLE IF NOT EXISTS revoked_evidence(id TEXT PRIMARY KEY, revoked_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS revision(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL);
 INSERT OR IGNORE INTO revision VALUES(1,0);
 """
@@ -161,6 +203,7 @@ class KnowledgeStore:
     @serialized
     def revoke(self, evidence_id):
         with self.transaction():
+            self.db.execute("INSERT OR REPLACE INTO revoked_evidence VALUES(?,?)", (evidence_id, int(time.time())))
             self.db.execute("DELETE FROM evidence_fts WHERE id=?", (evidence_id,))
             self.db.execute("DELETE FROM evidence WHERE id=?", (evidence_id,))
             self.db.execute("UPDATE revision SET version=version+1 WHERE id=1")
