@@ -67,3 +67,23 @@ class RetrievalTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+class AuditTests(unittest.TestCase):
+    def test_domain_ambiguity(self):
+        from mira.retrieval import normalize_key
+        for key in ["domain:bad.example..", "domain:a/b", "domain:user@host", "domain:a b", "domain:-bad.example"]:
+            with self.assertRaises(ValueError):
+                normalize_key(key)
+        self.assertEqual(normalize_key("domain:BÜCHER.example."), "domain:xn--bcher-kva.example")
+
+    def test_concurrent_shared_connection(self):
+        from concurrent.futures import ThreadPoolExecutor
+        s = KnowledgeStore()
+        def action(n):
+            s.ingest(Evidence(str(n), "*", "synthetic", "fixture", 1, 2000), exact_keys=["domain:test.example"])
+            return s.search(scope="demo", keys=["domain:test.example"], now=100, mode="exact")
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(action, range(12)))
+        self.assertEqual(s.db.execute("SELECT COUNT(*) FROM evidence").fetchone()[0], 12)
+        self.assertTrue(all(r["hits"] for r in results))
+        s.close()
