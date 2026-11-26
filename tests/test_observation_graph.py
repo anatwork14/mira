@@ -70,3 +70,50 @@ def test_observation_graph_rejects_raw_secrets() -> None:
         with pytest.raises(PrivacyViolationError):
             graph.record_event(bad, now=1000)
         assert graph.stats(now=1000)["events_count"] == 0
+
+
+def test_p1_regressions_future_orphan_cross_session_prose_and_expired_hook() -> None:
+    from mira.proxy.session import SessionManager
+    from mira.proxy.temporal_hooks import TemporalProxyHooks
+
+    # 1. Future-dated event rejected
+    with ObservationGraph(":memory:") as g:
+        with pytest.raises(ValueError):
+            g.record_event(_ev("f1", "s", ts=10000, ttl=500), now=100)
+
+    # 2. Orphan edge rejected & max_nodes=1 returns 0 edges
+    with ObservationGraph(":memory:", max_sessions=1) as g:
+        with pytest.raises(ValueError):
+            g.add_edge("missing", "orphan", "PRECEDES", "unregistered", 999999, now=100)
+        g.record_event(_ev("e1", "s1", ts=100), now=100)
+        g.record_event(_ev("e2", "s1", ts=101), now=101)
+        trav = g.traverse("e1", max_nodes=1, now=102)
+        assert len(trav["edges"]) == 0
+        assert trav["truncated"] is True
+
+    # 3. Cross-session edge rejected & edge expires with source
+    with ObservationGraph(":memory:") as g:
+        g.record_event(_ev("a", "A", ts=100), now=100)
+        g.record_event(_ev("b", "B", ts=100), now=100)
+        with pytest.raises(ValueError):
+            g.add_edge("a", "b", "PRECEDES", "A", 999999, now=100)
+        assert g.traverse("a", now=500)["nodes"] == []
+
+    # 4. Arbitrary raw prose in reason_codes rejected
+    with ObservationGraph(":memory:") as g:
+        with pytest.raises(ValueError):
+            g.record_event(
+                _ev("p1", "s", ts=100, reasons=["RAW_SYNTHETIC_BODY: personal report content"]),
+                now=100,
+            )
+
+    # 5. Expired session response must NOT link into old request session
+    with ObservationGraph(":memory:") as g:
+        mgr = SessionManager(ttl_seconds=10)
+        hooks = TemporalProxyHooks(mgr, g)
+        a_ctx, req = hooks.on_request(flow_id="f-exp", canonical_host="demo.example", now=100)
+        b_ctx, resp = hooks.on_response(flow_id="f-exp", canonical_host="demo.example", now=111)
+        assert a_ctx.session_id != b_ctx.session_id
+        trav = g.traverse(resp.event_id, now=111)
+        assert req.event_id not in trav["nodes"]
+
