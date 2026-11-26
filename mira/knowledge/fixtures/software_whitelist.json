@@ -1,0 +1,4 @@
+[
+  {"software_id":"demo-editor","name":"Synthetic Editor","publisher":"Example Publisher","version":"1.2.3","domains":["editor.example"],"urls":["https://editor.example/download"],"eligible":true,"approved":false,"verified":true,"official_source":true},
+  {"software_id":"demo-viewer","name":"Synthetic Viewer","publisher":"Example Publisher","version":"2.0.0","domains":["cdn.example"],"hosting":"cdn","eligible":false,"approved":true,"verified":false,"official_source":false}
+]
