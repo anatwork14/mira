@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 from mira.ai.classifier import SecurityClassifier
+from mira.ai.sequences import SequenceDetector
 from mira.contracts import (
     Decision,
     Direction,
@@ -19,20 +20,61 @@ from mira.policy.engine import PolicyConfig, PolicyEngine
 from mira.policy.software import SoftwareContext, SoftwarePolicyConfig, SoftwarePolicyEngine
 from mira.proxy.addon import MiraProxyAddon, ProxyConfig
 from mira.proxy.downloads import extract_download_features
+from mira.proxy.session import SessionManager
+from mira.proxy.temporal_hooks import TemporalProxyHooks
 from mira.retrieval import KnowledgeStore
 from mira.router import AdaptiveSecurityRouter
+from mira.storage.observation_graph import ObservationGraph
 from mira.storage.telemetry import TelemetryStore
 
 
 class SoftwareAwareMiraAddon(MiraProxyAddon):
-    """Extends MiraProxyAddon with U05/U08 software download inspection on /downloads/."""
+    """Extends MiraProxyAddon with U05/U08 software download inspection and T03/T04/T06 temporal hooks."""
 
-    def __init__(self, *args, sw_policy: SoftwarePolicyEngine, **kwargs) -> None:
+    def __init__(
+        self,
+        *args,
+        sw_policy: SoftwarePolicyEngine,
+        temporal_hooks: TemporalProxyHooks | None = None,
+        sequence_detector: SequenceDetector | None = None,
+        **kwargs,
+    ) -> None:
         super().__init__(*args, **kwargs)
         self.sw_policy = sw_policy
+        self.temporal_hooks = temporal_hooks
+        self.sequence_detector = sequence_detector
+
+    def request(self, flow) -> None:
+        super().request(flow)
+        if self.temporal_hooks is not None:
+            decision = Decision.DENY if (flow.response is not None and flow.response.status_code == 403) else Decision.ALLOW
+            reasons = ["POLICY_BLOCKED"] if decision == Decision.DENY else []
+            client_hdr = flow.request.headers.get("X-MIRA-Client-Id")
+            ctx, ev = self.temporal_hooks.on_request(
+                flow_id=str(getattr(flow, "id", id(flow))),
+                canonical_host=(flow.request.host or "unknown").lower(),
+                controlled_client_id=client_hdr if client_hdr == "mira-lab-client" else None,
+                untrusted_session_header=flow.request.headers.get("X-Session-Id"),
+                source_ip="172.19.0.2",
+                decision=decision,
+                reason_codes=reasons,
+            )
+            if self.sequence_detector is not None and ctx.is_verified:
+                self.sequence_detector.observe(ev, now=ev.observed_at)
 
     def response(self, flow) -> None:
         super().response(flow)
+        if self.temporal_hooks is not None and flow.response is not None:
+            decision = Decision.DENY if flow.response.status_code == 403 else (Decision.WARN if flow.response.status_code == 423 else Decision.ALLOW)
+            reasons = ["PROMPT_INJECTION"] if flow.response.status_code == 403 else []
+            ctx, ev = self.temporal_hooks.on_response(
+                flow_id=str(getattr(flow, "id", id(flow))),
+                canonical_host=(flow.request.host or "unknown").lower(),
+                decision=decision,
+                reason_codes=reasons,
+            )
+            if self.sequence_detector is not None and ctx.is_verified:
+                self.sequence_detector.observe(ev, now=ev.observed_at)
         if flow.response is None or flow.response.status_code in (403, 423):
             return
         url = getattr(flow.request, "pretty_url", "") or getattr(flow.request, "url", "")
@@ -201,12 +243,18 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
             require_artifact_verification=False,
         )
     )
+    obs_graph = ObservationGraph("/var/lib/mira/observation_graph.db", window_seconds=300, max_observations_per_session=64, max_sessions=256)
+    sess_mgr = SessionManager(controlled_clients={"mira-lab-client"}, ttl_seconds=300)
+    temporal_hooks = TemporalProxyHooks(session_manager=sess_mgr, observation_graph=obs_graph)
+    seq_detector = SequenceDetector(window_seconds=300, signal_ttl=120)
     return SoftwareAwareMiraAddon(
         policy_engine=policy,
         telemetry=telemetry,
         config=ProxyConfig(max_inspect_bytes=max_bytes),
         router=router,
         sw_policy=sw_policy,
+        temporal_hooks=temporal_hooks,
+        sequence_detector=seq_detector,
     )
 
 

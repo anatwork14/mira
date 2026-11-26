@@ -32,6 +32,16 @@ from mira.retrieval import KnowledgeStore
 STATIC_DIR = Path(__file__).parent / "static"
 
 
+class InboxReviewRequest(BaseModel):
+    status: ReviewStatus
+
+
+class SimRequest(BaseModel):
+    denylisted_hosts: list[str] = []
+    enforce_allowlist: bool = False
+    allowlisted_hosts: list[str] = []
+
+
 @dataclass
 class DashboardState:
     """Mutable container wiring MIRA runtime components into the dashboard."""
@@ -128,9 +138,6 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
         events = st.get_events(limit)
         return {"events": [e.model_dump(mode="json") for e in events], "count": len(events)}
 
-    class InboxReviewRequest(BaseModel):
-        status: ReviewStatus
-
     @app.get("/api/inbox")
     def list_inbox(limit: int = Query(default=200, ge=1, le=500)):
         events = st.get_events(limit)
@@ -141,11 +148,6 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
     def review_inbox_case(case_id: str, req: InboxReviewRequest):
         st.inbox.set_review_status(case_id, req.status)
         return {"case_id": case_id, "review_status": req.status}
-
-    class SimRequest(BaseModel):
-        denylisted_hosts: list[str] = []
-        enforce_allowlist: bool = False
-        allowlisted_hosts: list[str] = []
 
     @app.post("/api/simulator/run")
     def run_policy_sim(req: SimRequest):
