@@ -271,7 +271,7 @@ def test_p1_regressions_all_six_findings(tmp_path: Path) -> None:
         assert r_replay.ok is False
         assert r_replay.reason_code == "AUTH_NONCE_REPLAY"
 
-    # P1 #6: CONFIDENTIAL marker never lowers UNKNOWN classification to remove hold
+    # P1 #6: CONFIDENTIAL and SECRET markers never lower/bypass UNKNOWN hold
     ifc = InformationFlowController()
     mf = _base_manifest("t6", "a6", now=1000).model_copy(update={"max_data_class": DataClass.CONFIDENTIAL})
     res_ifc = ifc.evaluate(
@@ -282,4 +282,54 @@ def test_p1_regressions_all_six_findings(tmp_path: Path) -> None:
     )
     assert res_ifc.effective_data_class == DataClass.UNKNOWN
     assert res_ifc.decision == Decision.WARN
+
+    mf_secret = _base_manifest("t6s", "a6", now=1000).model_copy(update={"max_data_class": DataClass.SECRET})
+    res_ifc_secret = ifc.evaluate(
+        manifest=mf_secret,
+        target_host="api.example.test",
+        declared_class=DataClass.UNKNOWN,
+        content_text="TOP SECRET AKIAIOSFODNN7EXAMPLE",
+    )
+    assert res_ifc_secret.decision == Decision.WARN
+    assert "IFC_DATA_CLASS_UNKNOWN_HOLD" in res_ifc_secret.reason_codes
+
+    # P1 #7: Legacy budget DB without max_bytes_in column migrates cleanly preserving usage
+    import sqlite3
+
+    legacy_db = tmp_path / "legacy_budgets.db"
+    conn = sqlite3.connect(str(legacy_db))
+    conn.executescript(
+        """
+        CREATE TABLE budget_usage (
+            task_id TEXT PRIMARY KEY,
+            requests_used INTEGER NOT NULL DEFAULT 0,
+            bytes_out_used INTEGER NOT NULL DEFAULT 0,
+            bytes_in_used INTEGER NOT NULL DEFAULT 0,
+            external_calls_used INTEGER NOT NULL DEFAULT 0,
+            writes_used INTEGER NOT NULL DEFAULT 0,
+            tool_calls_used INTEGER NOT NULL DEFAULT 0,
+            reserved_requests INTEGER NOT NULL DEFAULT 0,
+            reserved_bytes_out INTEGER NOT NULL DEFAULT 0,
+            reserved_external_calls INTEGER NOT NULL DEFAULT 0,
+            reserved_writes INTEGER NOT NULL DEFAULT 0,
+            reserved_tool_calls INTEGER NOT NULL DEFAULT 0,
+            updated_at INTEGER NOT NULL DEFAULT 0
+        );
+        INSERT INTO budget_usage (task_id, requests_used, updated_at) VALUES ('legacy-task', 3, 1000);
+        """
+    )
+    conn.commit()
+    conn.close()
+    with ResourceBudgetEngine(legacy_db) as migrated:
+        assert migrated.get_usage("legacy-task").requests_used == 3
+        r_mig = migrated.reserve(
+            task_id="legacy-task",
+            agent_id="a1",
+            budget=ResourceBudget(max_requests=5, max_bytes_in=50),
+            requests=1,
+            now=1005,
+        )
+        assert r_mig.status == "RESERVED"
+        with pytest.raises(ValueError):
+            migrated.commit(r_mig.reservation_id, bytes_in=100, now=1006)
 

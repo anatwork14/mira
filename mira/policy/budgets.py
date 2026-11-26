@@ -67,6 +67,14 @@ class ResourceBudgetEngine:
                 );
                 """
             )
+            cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(budget_usage)").fetchall()
+            }
+            if "max_bytes_in" not in cols:
+                self._conn.execute(
+                    "ALTER TABLE budget_usage ADD COLUMN max_bytes_in INTEGER NOT NULL DEFAULT 10485760"
+                )
 
     def _ensure_row(self, task_id: str, now: int) -> sqlite3.Row:
         self._conn.execute(

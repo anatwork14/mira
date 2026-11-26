@@ -116,6 +116,14 @@ class InformationFlowController:
                 ),
             )
 
+        # Never let content markers remove the unresolved UNKNOWN hold
+        if declared_class == DataClass.UNKNOWN:
+            return IFCDecision(
+                decision=Decision.WARN,
+                effective_data_class=effective,
+                reason_codes=("IFC_DATA_CLASS_UNKNOWN_HOLD",),
+            )
+
         return IFCDecision(
             decision=Decision.ALLOW,
             effective_data_class=effective,
