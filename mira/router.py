@@ -235,6 +235,26 @@ class AdaptiveSecurityRouter:
                     evidence_ids=exact_ev_ids,
                     knowledge_version=kv,
                 )
+                if (
+                    observation.requires_semantic_check
+                    and assessment.assessment.value == "UNKNOWN"
+                    and final_decision.decision == Decision.ALLOW
+                    and self.policy_engine.config.fail_closed_on_error
+                ):
+                    final_decision = PolicyDecision(
+                        decision=Decision.WARN,
+                        direction=observation.direction,
+                        categories=final_decision.categories or [SecurityCategory.UNKNOWN],
+                        reason_codes=list(dict.fromkeys(final_decision.reason_codes + [assessment.reason_code, "CLASSIFIER_ABSTAIN_HOLD"])),
+                        matched_rule_ids=final_decision.matched_rule_ids,
+                        evidence_ids=final_decision.evidence_ids,
+                        inspection_coverage=observation.features.inspection_status,
+                        policy_version=self.policy_engine.config.policy_version,
+                        knowledge_version=kv,
+                        model_version=assessment.model_version,
+                        requires_hold=True,
+                        safe_resolution="Mandatory semantic check abstained (UNKNOWN); flow held per fail-closed policy.",
+                    )
             elif observation.requires_semantic_check and self.policy_engine.config.fail_closed_on_error:
                 # Mandatory semantic check requested but classifier unavailable -> WARN hold
                 final_decision = PolicyDecision(
