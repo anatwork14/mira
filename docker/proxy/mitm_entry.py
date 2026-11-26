@@ -1,18 +1,170 @@
-"""Mitmproxy script entrypoint — wires AdaptiveSecurityRouter with local Qwen3.5-0.8B."""
+"""Mitmproxy script entrypoint — wires AdaptiveSecurityRouter, Qwen3.5-0.8B, and Phase 6A Software Policy."""
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
 from mira.ai.classifier import SecurityClassifier
+from mira.contracts import (
+    Decision,
+    Direction,
+    EntityResolutionResult,
+    TrustProfile,
+    TrustStatus,
+    VulnerabilityAssessment,
+    VulnerabilityStatus,
+)
 from mira.policy.engine import PolicyConfig, PolicyEngine
+from mira.policy.software import SoftwareContext, SoftwarePolicyConfig, SoftwarePolicyEngine
 from mira.proxy.addon import MiraProxyAddon, ProxyConfig
+from mira.proxy.downloads import extract_download_features
 from mira.retrieval import KnowledgeStore
 from mira.router import AdaptiveSecurityRouter
 from mira.storage.telemetry import TelemetryStore
 
 
-def _build_m37_addon() -> MiraProxyAddon:
+class SoftwareAwareMiraAddon(MiraProxyAddon):
+    """Extends MiraProxyAddon with U05/U08 software download inspection on /downloads/."""
+
+    def __init__(self, *args, sw_policy: SoftwarePolicyEngine, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.sw_policy = sw_policy
+
+    def response(self, flow) -> None:
+        super().response(flow)
+        if flow.response is None or flow.response.status_code in (403, 423):
+            return
+        url = getattr(flow.request, "pretty_url", "") or getattr(flow.request, "url", "")
+        if "/downloads/" not in url:
+            return
+
+        content = flow.response.raw_content or flow.response.content or b""
+        dl = extract_download_features(
+            url,
+            headers=flow.response.headers,
+            body_bytes=content,
+        )
+        host = (flow.request.host or "").lower()
+        official = host in {"target.local", "api.target.local", "releases.safe.local"}
+
+        if dl.declared_product == "demo-cli":
+            sw_id = "sw:demo-cli"
+            entity = EntityResolutionResult(
+                canonical_host=host,
+                canonical_url=url,
+                software_id=sw_id,
+                software_name="demo-cli",
+                resolved_version=dl.declared_version or "UNKNOWN",
+                publisher="DemoOrg",
+                official_source=official,
+                identity_verified=official and dl.declared_version != "UNKNOWN",
+                resolution_method="exact",
+                evidence_ids=["SW-DEMO-CLI"],
+            )
+            if dl.declared_version == "1.2.3":
+                vuln = VulnerabilityAssessment(
+                    software_id=sw_id,
+                    version="1.2.3",
+                    status=VulnerabilityStatus.CONFIRMED_AFFECTED,
+                    cve_ids=["CVE-2026-9999"],
+                    cvss_score=8.1,
+                    fixed_versions=["1.2.4"],
+                    evidence_ids=["OSV-DEMO-CLI-1.2.3"],
+                )
+            else:
+                vuln = VulnerabilityAssessment(
+                    software_id=sw_id,
+                    version=dl.declared_version or "UNKNOWN",
+                    status=VulnerabilityStatus.CONFIRMED_NOT_AFFECTED,
+                    evidence_ids=["OSV-DEMO-CLI-1.2.4"],
+                )
+        elif dl.declared_product == "other-app":
+            sw_id = "sw:other-app"
+            entity = EntityResolutionResult(
+                canonical_host=host,
+                canonical_url=url,
+                software_id=sw_id,
+                software_name="other-app",
+                resolved_version=dl.declared_version or "UNKNOWN",
+                publisher="DemoOrg",
+                official_source=official,
+                identity_verified=official and dl.declared_version != "UNKNOWN",
+                resolution_method="exact",
+                evidence_ids=["SW-OTHER-APP"],
+            )
+            vuln = VulnerabilityAssessment(
+                software_id=sw_id,
+                version=dl.declared_version or "UNKNOWN",
+                status=VulnerabilityStatus.CONFIRMED_NOT_AFFECTED,
+                evidence_ids=["OSV-OTHER-APP"],
+            )
+        else:
+            entity = EntityResolutionResult(
+                canonical_host=host,
+                canonical_url=url,
+                software_id=None,
+                software_name="UNKNOWN",
+                resolved_version="UNKNOWN",
+                publisher="UNKNOWN",
+                official_source=False,
+                identity_verified=False,
+                resolution_method="unknown",
+            )
+            vuln = VulnerabilityAssessment(
+                software_id="UNKNOWN",
+                version="UNKNOWN",
+                status=VulnerabilityStatus.UNKNOWN_VERSION,
+            )
+
+        dept = str(flow.request.headers.get("X-MIRA-Department", "engineering")).lower()
+        ctx = SoftwareContext(department=dept, target_os="linux", action="download")
+        dom_trust = TrustProfile(
+            scope=host,
+            trust_score=85.0 if official else None,
+            evidence_coverage=1.0 if official else 0.0,
+            status=TrustStatus.HIGHER_OBSERVED_TRUST if official else TrustStatus.UNKNOWN,
+        )
+        ver_trust = TrustProfile(
+            scope=entity.software_id or "UNKNOWN",
+            trust_score=85.0 if vuln.status == VulnerabilityStatus.CONFIRMED_NOT_AFFECTED else 10.0,
+            evidence_coverage=1.0 if entity.identity_verified else 0.0,
+            status=TrustStatus.HIGHER_OBSERVED_TRUST if vuln.status == VulnerabilityStatus.CONFIRMED_NOT_AFFECTED else TrustStatus.HIGH_CONCERN,
+        )
+        _, decision = self.sw_policy.evaluate(
+            download=dl,
+            entity=entity,
+            vulnerability=vuln,
+            domain_trust=dom_trust,
+            software_version_trust=ver_trust,
+            context=ctx,
+            direction=Direction.RESPONSE,
+        )
+        if decision.effective_blocks_flow():
+            status_code = 403 if decision.decision == Decision.DENY else 423
+            body = json.dumps(
+                {
+                    "error": "MIRA_SOFTWARE_POLICY_BLOCKED",
+                    "decision": decision.decision.value,
+                    "reason_codes": decision.reason_codes,
+                    "software_id": entity.software_id,
+                    "resolved_version": entity.resolved_version,
+                }
+            ).encode("utf-8")
+            try:
+                from mitmproxy import http
+
+                flow.response = http.Response.make(
+                    status_code,
+                    body,
+                    {"Content-Type": "application/json", "X-MIRA-Policy": decision.decision.value},
+                )
+            except Exception:
+                flow.response.status_code = status_code
+                flow.response.content = body
+
+
+def _build_m37_addon() -> SoftwareAwareMiraAddon:
     denylist_raw = os.environ.get("MIRA_DENYLIST_HOSTS", "")
     denylisted = {h.strip() for h in denylist_raw.split(",") if h.strip()}
     max_bytes = int(os.environ.get("MIRA_MAX_INSPECT_BYTES", "65536"))
@@ -39,11 +191,22 @@ def _build_m37_addon() -> MiraProxyAddon:
         classifier=classifier,
         telemetry_store=telemetry,
     )
-    return MiraProxyAddon(
+    sw_policy = SoftwarePolicyEngine(
+        SoftwarePolicyConfig(
+            department_allowed_software={
+                "engineering": {"sw:demo-cli", "sw:other-app"},
+                "finance": {"sw:other-app"},
+            },
+            allowed_publishers={"DemoOrg"},
+            require_artifact_verification=False,
+        )
+    )
+    return SoftwareAwareMiraAddon(
         policy_engine=policy,
         telemetry=telemetry,
         config=ProxyConfig(max_inspect_bytes=max_bytes),
         router=router,
+        sw_policy=sw_policy,
     )
 
 
