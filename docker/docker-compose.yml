@@ -1,21 +1,30 @@
 services:
   mira-proxy:
-    image: mitmproxy/mitmproxy:10.4.2
+    build:
+      context: ./proxy
+      dockerfile: Dockerfile
     container_name: mira-proxy
-    command: >
-      mitmdump
-      --listen-host 0.0.0.0
-      --listen-port 8080
-      --set confdir=/home/mitmproxy/.mitmproxy
-      --ssl-insecure
-      -s /app/mira/proxy/addon.py
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        mkdir -p /tmp/mitmproxy &&
+        cp /certs/mitmproxy/* /tmp/mitmproxy/ &&
+        exec mitmdump
+        --listen-host 0.0.0.0
+        --listen-port 8080
+        --set confdir=/tmp/mitmproxy
+        --set ssl_verify_upstream_trusted_ca=/certs/mira-demo-ca.crt
+        -s /app/docker/proxy/mitm_entry.py
     volumes:
       - ../:/app:ro
       - ./ca/out:/certs:ro
       - mira_telemetry:/var/lib/mira
     environment:
       - PYTHONPATH=/app
+      - MIRA_MITMPROXY_LOAD=1
       - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
+      - MIRA_DENYLIST_HOSTS=blocked.target.local
+      - MIRA_MAX_INSPECT_BYTES=65536
     networks:
       - client_net
       - target_net
@@ -41,9 +50,10 @@ services:
         aliases:
           - target.local
           - api.target.local
+          - blocked.target.local
     restart: unless-stopped
 
-  client:
+  mira-client:
     image: python:3.11-slim
     container_name: mira-lab-client
     command: ["sleep", "infinity"]
@@ -58,6 +68,27 @@ services:
       - client_net
     depends_on:
       - mira-proxy
+
+  mira-dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: mira-dashboard
+    volumes:
+      - ../:/app:ro
+      - mira_telemetry:/var/lib/mira
+    environment:
+      - PYTHONPATH=/app
+      - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
+      - DASHBOARD_HOST=0.0.0.0
+      - DASHBOARD_PORT=8088
+    ports:
+      - "127.0.0.1:8088:8088"
+    networks:
+      - control_net
+    depends_on:
+      - mira-proxy
+    restart: unless-stopped
 
 networks:
   # Client can ONLY talk to mira-proxy; cannot bypass to target_net.
