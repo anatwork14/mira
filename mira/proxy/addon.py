@@ -645,3 +645,27 @@ class MiraProxyAddon:
             )
             self._flows[updated.flow_id] = updated
         return updated
+
+
+def build_default_addon() -> MiraProxyAddon:
+    """Build a MiraProxyAddon configured from environment variables for mitmdump."""
+    import os
+    from mira.policy.engine import PolicyConfig
+    from mira.storage.telemetry import TelemetryStore
+
+    denylist_raw = os.environ.get("MIRA_DENYLIST_HOSTS", "")
+    denylisted = {h.strip() for h in denylist_raw.split(",") if h.strip()}
+    max_bytes = int(os.environ.get("MIRA_MAX_INSPECT_BYTES", "262144"))
+    db_path = os.environ.get("MIRA_TELEMETRY_DB", "")
+
+    policy = PolicyEngine(PolicyConfig(denylisted_hosts=denylisted))
+    telemetry = TelemetryStore(db_path) if db_path else None
+    return MiraProxyAddon(
+        policy_engine=policy,
+        telemetry=telemetry,
+        config=ProxyConfig(max_inspect_bytes=max_bytes),
+    )
+
+
+if __import__("os").environ.get("MIRA_MITMPROXY_LOAD") == "1":
+    addons = [build_default_addon()]

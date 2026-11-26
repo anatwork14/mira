@@ -38,7 +38,7 @@ authorityKeyIdentifier=keyid,issuer
 basicConstraints=CA:FALSE
 keyUsage = digitalSignature, keyEncipherment
 extendedKeyUsage = serverAuth
-subjectAltName = DNS:target.local,DNS:api.target.local,DNS:synthetic-target,IP:127.0.0.1
+subjectAltName = DNS:target.local,DNS:api.target.local,DNS:blocked.target.local,DNS:synthetic-target,IP:127.0.0.1
 EOF
 
 openssl req -newkey rsa:2048 -nodes \
@@ -55,6 +55,10 @@ openssl x509 -req \
   -days 7 \
   -extfile "${TARGET_EXT}"
 
+mkdir -p "${OUT_DIR}/mitmproxy"
+cat "${CA_KEY}" "${CA_CRT}" > "${OUT_DIR}/mitmproxy/mitmproxy-ca.pem"
+cp "${CA_CRT}" "${OUT_DIR}/mitmproxy/mitmproxy-ca-cert.pem"
 chmod 600 "${CA_KEY}" "${TARGET_KEY}"
+chmod 644 "${CA_CRT}" "${TARGET_CRT}" "${OUT_DIR}/mitmproxy/mitmproxy-ca.pem" "${OUT_DIR}/mitmproxy/mitmproxy-ca-cert.pem"
 echo "Generated DEMO-ONLY CA and target certificates in: ${OUT_DIR}"
 echo "NOTE: Never install ${CA_CRT} into your host OS trust store."
