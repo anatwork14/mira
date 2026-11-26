@@ -12,6 +12,7 @@ from typing import Any, Callable, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 
 from mira.contracts import (
     EntityResolutionResult,
@@ -23,6 +24,9 @@ from mira.contracts import (
     TrustProfile,
     VulnerabilityAssessment,
 )
+from mira.dashboard.inbox import ReviewStatus, SecurityInbox
+from mira.policy.engine import PolicyConfig
+from mira.policy.simulator import PolicySimulator
 from mira.retrieval import KnowledgeStore
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -38,6 +42,8 @@ class DashboardState:
     get_events: Callable[[int], list[SecurityEvent]] = lambda limit=100: []
     get_trust_profiles: Callable[[], list[TrustProfile]] = lambda: []
     get_software_passports: Callable[[], list[dict[str, Any]]] = lambda: []
+    inbox: SecurityInbox = field(default_factory=SecurityInbox)
+    simulator: PolicySimulator = field(default_factory=PolicySimulator)
     get_settings: Callable[[], dict[str, Any]] = lambda: {
         "proxy_bind": "127.0.0.1:8080",
         "dashboard_bind": "127.0.0.1:8088",
@@ -121,6 +127,45 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
     def list_events(limit: int = Query(default=100, ge=1, le=500)):
         events = st.get_events(limit)
         return {"events": [e.model_dump(mode="json") for e in events], "count": len(events)}
+
+    class InboxReviewRequest(BaseModel):
+        status: ReviewStatus
+
+    @app.get("/api/inbox")
+    def list_inbox(limit: int = Query(default=200, ge=1, le=500)):
+        events = st.get_events(limit)
+        cases = st.inbox.build_cases(events)
+        return {"cases": [c.model_dump(mode="json") for c in cases], "count": len(cases)}
+
+    @app.post("/api/inbox/{case_id}/review")
+    def review_inbox_case(case_id: str, req: InboxReviewRequest):
+        st.inbox.set_review_status(case_id, req.status)
+        return {"case_id": case_id, "review_status": req.status}
+
+    class SimRequest(BaseModel):
+        denylisted_hosts: list[str] = []
+        enforce_allowlist: bool = False
+        allowlisted_hosts: list[str] = []
+
+    @app.post("/api/simulator/run")
+    def run_policy_sim(req: SimRequest):
+        events = st.get_events(200)
+        cfg = PolicyConfig(
+            denylisted_hosts=set(req.denylisted_hosts),
+            enforce_allowlist=req.enforce_allowlist,
+            allowlisted_hosts=set(req.allowlisted_hosts),
+        )
+        res = st.simulator.simulate(events, cfg)
+        return {
+            "total": res.total,
+            "unchanged": res.unchanged,
+            "newly_denied": res.newly_denied,
+            "newly_held": res.newly_held,
+            "newly_allowed": res.newly_allowed,
+            "unknown": res.unknown,
+            "affected_destinations": res.affected_destinations,
+            "diffs": [d.model_dump(mode="json") for d in res.diffs],
+        }
 
     @app.post("/api/knowledge/search")
     async def knowledge_search(req: RetrievalQuery):

@@ -45,6 +45,8 @@
       <button data-tab="overview" class="active">Overview</button>
       <button data-tab="trust">Domain Trust Passport</button>
       <button data-tab="software">Software Trust Passport</button>
+      <button data-tab="inbox">Security Inbox</button>
+      <button data-tab="simulator">Policy Simulator</button>
       <button data-tab="events">Security Events</button>
       <button data-tab="knowledge">Knowledge Intelligence</button>
       <button data-tab="settings">Settings &amp; Health</button>
@@ -54,6 +56,14 @@
     <section id="tab-overview"></section>
     <section id="tab-trust" class="hidden"></section>
     <section id="tab-software" class="hidden"></section>
+    <section id="tab-inbox" class="hidden"></section>
+    <section id="tab-simulator" class="hidden">
+      <div class="row">
+        <input id="sim-deny" placeholder="Candidate denylisted hosts (comma-separated)" style="flex:1;min-width:260px;" />
+        <button class="primary" onclick="runSim()">Simulate Candidate Policy</button>
+      </div>
+      <div id="sim-results"><div class="empty">Run shadow simulation over retained metadata (active enforcement unchanged).</div></div>
+    </section>
     <section id="tab-events" class="hidden"></section>
     <section id="tab-knowledge" class="hidden">
       <div class="row">
@@ -74,7 +84,7 @@
     <section id="tab-settings" class="hidden"></section>
   </main>
   <script>
-    const tabs = ["overview", "trust", "software", "events", "knowledge", "settings"];
+    const tabs = ["overview", "trust", "software", "inbox", "simulator", "events", "knowledge", "settings"];
     document.getElementById("nav").addEventListener("click", (e) => {
       if (e.target.tagName !== "BUTTON") return;
       const t = e.target.dataset.tab;
@@ -105,6 +115,11 @@
         const el = document.getElementById("tab-software");
         if (!res.software.length) { el.innerHTML = `<div class="empty">No software passports recorded yet.</div>`; return; }
         el.innerHTML = `<table><thead><tr><th>Software</th><th>Publisher</th><th>Version</th><th>Domain Trust</th><th>Version Trust</th><th>Integrity</th><th>Authorized</th><th>CVEs</th></tr></thead><tbody>${res.software.map(s => `<tr><td>${s.software_name || s.software_id}</td><td>${s.publisher || "UNKNOWN"}</td><td>${s.resolved_version || "UNKNOWN"}</td><td>${s.domain_trust_status || "UNKNOWN"}</td><td>${s.version_trust_status || "UNKNOWN"}</td><td>${s.artifact_integrity || "UNKNOWN"}</td><td><span class="badge ${s.action_authorized ? 'ALLOW' : 'DENY'}">${s.action_authorized ? 'YES' : 'NO'}</span></td><td>${(s.cve_ids || []).join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
+      } else if (t === "inbox") {
+        const res = await fetch("/api/inbox").then(r => r.json());
+        const el = document.getElementById("tab-inbox");
+        if (!res.cases.length) { el.innerHTML = `<div class="empty">No Security Inbox cases yet.</div>`; return; }
+        el.innerHTML = `<table><thead><tr><th>Case</th><th>Destination</th><th>Epistemic Label</th><th>Status</th><th>Flows</th><th>Findings</th></tr></thead><tbody>${res.cases.map(c => `<tr><td>${c.case_id}</td><td>${c.destination_scope}</td><td>${c.epistemic_label}</td><td>${c.review_status}</td><td>${c.flow_ids.length}</td><td>${c.findings.join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
       } else if (t === "events") {
         const res = await fetch("/api/events").then(r => r.json());
         const el = document.getElementById("tab-events");
@@ -130,6 +145,15 @@
       if (!data.hits.length) { el.innerHTML = `<div class="empty">No hits (semantic_status: ${data.semantic_status}, version: ${data.version}).</div>`; return; }
       el.innerHTML = `<p style="color:var(--muted);font-size:12px;">semantic_status=${data.semantic_status} | knowledge_version=${data.version} | graph_truncated=${data.graph_truncated}</p>` +
         `<table><thead><tr><th>ID</th><th>Fact</th><th>Channels</th><th>Source</th></tr></thead><tbody>${data.hits.map(h => `<tr><td>${h.id}</td><td>${h.text}</td><td>${h.channels.join(", ")}</td><td>${h.source}</td></tr>`).join("")}</tbody></table>`;
+    }
+    async function runSim() {
+      const raw = document.getElementById("sim-deny").value.trim();
+      const hosts = raw ? raw.split(",").map(s => s.trim()).filter(Boolean) : [];
+      const res = await fetch("/api/simulator/run", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ denylisted_hosts: hosts })
+      }).then(r => r.json());
+      document.getElementById("sim-results").innerHTML = `<div class="card"><pre>${JSON.stringify(res, null, 2)}</pre></div>`;
     }
     loadTab("overview");
   </script>
