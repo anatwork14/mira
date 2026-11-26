@@ -17,10 +17,15 @@ from mira.contracts import (
     SecurityEvent,
     SecurityEvidence,
     SecurityObservation,
+    SoftwareTrustBreakdown,
     TrafficFeatures,
     TrafficFlow,
     TrustProfile,
     TrustStatus,
+    VulnerabilityAssessment,
+    VulnerabilityStatus,
+    DownloadFeatures,
+    EntityResolutionResult,
 )
 
 
@@ -130,6 +135,22 @@ class ContractTests(unittest.TestCase):
         for model in (feat, obs, ev, rq, rr, tp, sa, rc, se, rm):
             dumped = model.model_dump_json()
             reloaded = type(model).model_validate_json(dumped)
+            self.assertEqual(reloaded, model)
+
+    def test_phase6a_software_contracts_roundtrip(self):
+        df = DownloadFeatures(is_download=True, filename="tool-1.2.3.tar.gz", mime_type="application/gzip")
+        er = EntityResolutionResult(canonical_host="pkg.safe.local", software_id="sw:tool", software_name="tool", resolved_version="1.2.3", resolution_method="exact", identity_verified=True)
+        va = VulnerabilityAssessment(software_id="sw:tool", version="1.2.3", status=VulnerabilityStatus.CONFIRMED_AFFECTED, cve_ids=["CVE-2026-9999"], cvss_score=7.5, epss_score=0.42, in_kev=True, fixed_versions=["1.2.4"])
+        stb = SoftwareTrustBreakdown(
+            domain_trust=TrustProfile(scope="pkg.safe.local", status=TrustStatus.HIGHER_OBSERVED_TRUST),
+            software_version_trust=TrustProfile(scope="sw:tool@1.2.3", status=TrustStatus.HIGH_CONCERN),
+            artifact_integrity="VERIFIED",
+            action_authorized=False,
+            decision=Decision.DENY,
+            policy_reasons=["KNOWN_VULNERABLE_VERSION"],
+        )
+        for model in (df, er, va, stb):
+            reloaded = type(model).model_validate_json(model.model_dump_json())
             self.assertEqual(reloaded, model)
 
 

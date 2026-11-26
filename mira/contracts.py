@@ -370,3 +370,87 @@ class ResourceMetrics(BaseModel):
     dropped_telemetry: int = 0
     p50_latency_ms: float = 0.0
     p95_latency_ms: float = 0.0
+
+
+# ---------------------------------------------------------------------------
+# Phase 6A — Unified Domain & Software Intelligence Contracts
+# ---------------------------------------------------------------------------
+
+
+class VulnerabilityStatus(str, Enum):
+    CONFIRMED_AFFECTED = "CONFIRMED_AFFECTED"
+    CONFIRMED_NOT_AFFECTED = "CONFIRMED_NOT_AFFECTED"
+    UNKNOWN_VERSION = "UNKNOWN_VERSION"
+    UNKNOWN_APPLICABILITY = "UNKNOWN_APPLICABILITY"
+    INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+
+
+class DownloadFeatures(BaseModel):
+    """Metadata extracted from a software download HTTP(S) flow (U05).
+
+    Declared metadata is kept distinct from verified identity/integrity.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    is_download: bool = False
+    filename: str = ""
+    mime_type: str = ""
+    content_disposition: str = ""
+    redirect_chain: list[str] = Field(default_factory=list)
+    declared_product: str = ""
+    declared_version: str = ""
+    artifact_sha256: Optional[str] = None
+    package_ecosystem: str = ""
+    purl: str = ""
+
+
+class EntityResolutionResult(BaseModel):
+    """Deterministic-first domain-to-software entity resolution (U06)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    canonical_host: str
+    canonical_url: str = ""
+    software_id: Optional[str] = None
+    software_name: str = "UNKNOWN"
+    resolved_version: str = "UNKNOWN"
+    publisher: str = "UNKNOWN"
+    official_source: bool = False
+    identity_verified: bool = False
+    resolution_method: Literal["exact", "lexical_candidate", "semantic_candidate", "unknown"] = "unknown"
+    candidate_ids: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class VulnerabilityAssessment(BaseModel):
+    """Version-aware vulnerability applicability (U07).
+
+    CVSS, EPSS, and KEV are distinct signals and are never averaged into safety probability.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    software_id: str
+    version: str = "UNKNOWN"
+    status: VulnerabilityStatus = VulnerabilityStatus.INSUFFICIENT_EVIDENCE
+    cve_ids: list[str] = Field(default_factory=list)
+    cvss_score: Optional[float] = Field(default=None, ge=0.0, le=10.0)
+    epss_score: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    in_kev: bool = False
+    fixed_versions: list[str] = Field(default_factory=list)
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class SoftwareTrustBreakdown(BaseModel):
+    """Strictly separate trust and authorization dimensions (U08)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    domain_trust: TrustProfile
+    software_version_trust: TrustProfile
+    artifact_integrity: Literal["VERIFIED", "UNVERIFIED", "MISMATCH", "UNKNOWN"] = "UNKNOWN"
+    action_authorized: bool = False
+    decision: Decision = Decision.WARN
+    policy_reasons: list[str] = Field(default_factory=list)
+
