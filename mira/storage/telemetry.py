@@ -305,6 +305,43 @@ class TelemetryStore:
             return None
         return ResourceMetrics.model_validate_json(row["payload_json"])
 
+    def get_metrics(self) -> ResourceMetrics:
+        """Compute live ResourceMetrics from persisted SQLite telemetry tables."""
+        stats = self.db_stats()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT execution_outcome, model_invoked, cache_hit, latency_ms FROM security_events"
+            ).fetchall()
+        forwarded = sum(1 for r in rows if r["execution_outcome"] == ExecutionOutcome.FORWARDED.value)
+        blocked = sum(
+            1
+            for r in rows
+            if r["execution_outcome"]
+            in (ExecutionOutcome.BLOCKED_BEFORE_UPSTREAM.value, ExecutionOutcome.ERROR_FAIL_CLOSED.value)
+        )
+        delivered = sum(1 for r in rows if r["execution_outcome"] == ExecutionOutcome.DELIVERED_TO_CLIENT.value)
+        withheld = sum(1 for r in rows if r["execution_outcome"] == ExecutionOutcome.WITHHELD_FROM_CLIENT.value)
+        warns = sum(1 for r in rows if r["execution_outcome"] == ExecutionOutcome.HELD_WARN.value)
+        model_inv = sum(1 for r in rows if r["model_invoked"])
+        cache_hits = sum(1 for r in rows if r["cache_hit"])
+        latencies = sorted(float(r["latency_ms"]) for r in rows)
+        p50 = latencies[len(latencies) // 2] if latencies else 0.0
+        p95 = latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))] if latencies else 0.0
+        return ResourceMetrics(
+            db_size_bytes=stats["db_size_bytes"],
+            wal_size_bytes=stats["wal_size_bytes"],
+            observed_flows=len(rows),
+            forwarded_requests=forwarded,
+            blocked_requests=blocked,
+            delivered_responses=delivered,
+            withheld_responses=withheld,
+            warn_count=warns,
+            model_invocations=model_inv,
+            cache_hits=cache_hits,
+            p50_latency_ms=p50,
+            p95_latency_ms=p95,
+        )
+
     def prune_older_than(self, max_age_seconds: int) -> int:
         """Delete telemetry rows older than max_age_seconds. Returns total rows removed."""
         cutoff = (datetime.now(timezone.utc) - timedelta(seconds=max_age_seconds)).isoformat()
