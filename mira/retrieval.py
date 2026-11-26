@@ -16,10 +16,10 @@ from dataclasses import dataclass
 from typing import Protocol
 
 MODES = {"exact", "lexical", "semantic", "hybrid", "graph", "hybrid_graph"}
-ENTITY_TYPES = {"domain", "origin", "url", "ip", "software", "release", "artifact", "publisher", "package", "cve", "threat", "policy", "department", "os", "evidence", "mitigation", "indicator"}
+ENTITY_TYPES = {"domain", "origin", "url", "ip", "software", "release", "artifact", "publisher", "package", "cve", "threat", "policy", "department", "os", "evidence", "mitigation", "indicator", "agent", "task", "tool", "data_class"}
 RELATIONS = {"MATCHES", "AFFECTS", "DESCRIBED_BY", "MITIGATED_BY", "RESTRICTED_BY", "RELATED_TO",
              "HOSTED_ON", "DISTRIBUTES", "OFFICIAL_SOURCE_FOR", "VERSION_OF", "PUBLISHED_BY",
-             "AFFECTED_BY", "FIXED_IN", "GOVERNED_BY", "APPLIES_TO", "SUPPORTED_BY"}
+             "AFFECTED_BY", "FIXED_IN", "GOVERNED_BY", "APPLIES_TO", "SUPPORTED_BY", "HAS_TASK", "PERFORMS", "USES_TOOL", "ACCESSES_DATA", "DELEGATED_TO"}
 GLOBAL = "*"
 
 
@@ -48,8 +48,14 @@ def normalize_key(key: str) -> str:
     if not isinstance(key, str) or len(key)>4096 or key != key.strip() or any(ord(c)<32 or ord(c)==127 for c in key):
         raise ValueError("invalid identifier")
     kind, sep, value = key.partition(":")
+    if kind.upper() in {"AGENT", "TASK", "TOOL", "DATA_CLASS"}:
+        kind = kind.lower()
     if not sep or kind not in ENTITY_TYPES or not value:
         raise ValueError("expected typed identifier")
+    if kind == "data_class":
+        # Retain opaque custom taxonomy IDs; canonicalize frozen built-in classes.
+        if value.upper() in {"PUBLIC", "INTERNAL", "CONFIDENTIAL", "SECRET", "UNKNOWN"}:
+            value = value.upper()
     if kind == "domain":
         value = value.removesuffix(".").encode("idna").decode("ascii").lower()
         if len(value)>253 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in value.split(".")):
