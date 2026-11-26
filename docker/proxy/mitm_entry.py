@@ -6,19 +6,27 @@ import os
 from pathlib import Path
 
 from mira.ai.classifier import SecurityClassifier
+from mira.ai.intent import IntentAssessor
 from mira.ai.sequences import SequenceDetector
 from mira.contracts import (
+    DataClass,
     Decision,
     Direction,
     EntityResolutionResult,
+    ToolActionRequest,
     TrustProfile,
     TrustStatus,
     VulnerabilityAssessment,
     VulnerabilityStatus,
 )
+from mira.policy.agent_policy import AgentPolicyEngine
+from mira.policy.budgets import ResourceBudgetEngine
 from mira.policy.engine import PolicyConfig, PolicyEngine
+from mira.policy.ifc import InformationFlowController
 from mira.policy.software import SoftwareContext, SoftwarePolicyConfig, SoftwarePolicyEngine
+from mira.policy.task_manifest import TaskLifecycleManager
 from mira.proxy.addon import MiraProxyAddon, ProxyConfig
+from mira.proxy.agent_auth import AgentAuthManager
 from mira.proxy.downloads import extract_download_features
 from mira.proxy.session import SessionManager
 from mira.proxy.temporal_hooks import TemporalProxyHooks
@@ -37,14 +45,94 @@ class SoftwareAwareMiraAddon(MiraProxyAddon):
         sw_policy: SoftwarePolicyEngine,
         temporal_hooks: TemporalProxyHooks | None = None,
         sequence_detector: SequenceDetector | None = None,
+        agent_policy: AgentPolicyEngine | None = None,
+        intent_assessor: IntentAssessor | None = None,
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
         self.sw_policy = sw_policy
         self.temporal_hooks = temporal_hooks
         self.sequence_detector = sequence_detector
+        self.agent_policy = agent_policy
+        self.intent_assessor = intent_assessor
+        self._agent_reservations: dict[str, tuple[str, int]] = {}
 
     def request(self, flow) -> None:
+        if self.agent_policy is not None and (
+            flow.request.headers.get("X-MIRA-Agent-Id")
+            or flow.request.headers.get("X-MIRA-Task-Id")
+            or "/agent/" in (getattr(flow.request, "path", "") or "")
+        ):
+            flow_id = str(getattr(flow, "id", id(flow)))
+            url = getattr(flow.request, "pretty_url", "") or getattr(flow.request, "url", "")
+            method = (getattr(flow.request, "method", "GET") or "GET").upper()
+            raw_body = getattr(flow.request, "raw_content", None) or getattr(flow.request, "content", None) or b""
+            body_text = raw_body.decode("utf-8", errors="ignore")
+            data_class_raw = str(flow.request.headers.get("X-MIRA-Data-Class", "INTERNAL")).upper()
+            try:
+                data_class = DataClass(data_class_raw)
+            except ValueError:
+                data_class = DataClass.UNKNOWN
+            action = str(flow.request.headers.get("X-MIRA-Action", "write" if method in {"POST", "PUT", "PATCH", "DELETE"} else "read")).lower()
+            tool_name = str(flow.request.headers.get("X-MIRA-Tool", "http_fetch"))
+            intent_res = None
+            task_id = str(flow.request.headers.get("X-MIRA-Task-Id", ""))
+            if self.intent_assessor is not None and task_id:
+                manifest = self.agent_policy.lifecycle_manager.get_manifest(task_id)
+                if manifest is not None:
+                    treq = ToolActionRequest(
+                        request_id=flow_id,
+                        agent_id=str(flow.request.headers.get("X-MIRA-Agent-Id", "")),
+                        task_id=task_id,
+                        tool_name=tool_name,
+                        action=action,
+                        target_host=(flow.request.host or "").lower(),
+                        target_path=getattr(flow.request, "path", "/") or "/",
+                        http_method=method,
+                        data_class=data_class,
+                        estimated_bytes_out=len(raw_body),
+                        is_write=method in {"POST", "PUT", "PATCH", "DELETE"},
+                        is_external=True,
+                    )
+                    intent_res = self.intent_assessor.assess(manifest, treq, untrusted_payload=body_text[:512], url=url, flow_id=flow_id)
+            decision, reservation = self.agent_policy.evaluate(
+                headers=flow.request.headers,
+                method=method,
+                url=url,
+                action=action,
+                tool_name=tool_name,
+                data_class=data_class,
+                content_text=body_text,
+                bytes_out=len(raw_body),
+                is_external=True,
+                is_write=method in {"POST", "PUT", "PATCH", "DELETE"},
+                is_tool_call=bool(flow.request.headers.get("X-MIRA-Tool")),
+                intent_assessment=intent_res,
+            )
+            if decision.effective_blocks_flow():
+                status_code = 403 if decision.decision == Decision.DENY else 423
+                body = json.dumps(
+                    {
+                        "error": "MIRA_AGENT_POLICY_BLOCKED",
+                        "decision": decision.decision.value,
+                        "reason_codes": decision.reason_codes,
+                    }
+                ).encode("utf-8")
+                try:
+                    from mitmproxy import http
+
+                    flow.response = http.Response.make(
+                        status_code,
+                        body,
+                        {"Content-Type": "application/json", "X-MIRA-Policy": decision.decision.value},
+                    )
+                except Exception:
+                    flow.response.status_code = status_code
+                    flow.response.content = body
+                return
+            if reservation is not None:
+                self._agent_reservations[flow_id] = (reservation.reservation_id, len(raw_body))
+
         super().request(flow)
         if self.temporal_hooks is not None:
             decision = Decision.DENY if (flow.response is not None and flow.response.status_code == 403) else Decision.ALLOW
@@ -63,6 +151,14 @@ class SoftwareAwareMiraAddon(MiraProxyAddon):
                 self.sequence_detector.observe(ev, now=ev.observed_at)
 
     def response(self, flow) -> None:
+        flow_id = str(getattr(flow, "id", id(flow)))
+        if self.agent_policy is not None and flow_id in self._agent_reservations:
+            res_id, actual_out = self._agent_reservations.pop(flow_id)
+            resp_bytes = len((flow.response.raw_content or flow.response.content or b"") if flow.response else b"")
+            try:
+                self.agent_policy.budget_engine.commit(res_id, actual_bytes_out=actual_out, bytes_in=resp_bytes)
+            except Exception:
+                self.agent_policy.budget_engine.release(res_id)
         super().response(flow)
         if self.temporal_hooks is not None and flow.response is not None:
             decision = Decision.DENY if flow.response.status_code == 403 else (Decision.WARN if flow.response.status_code == 423 else Decision.ALLOW)
@@ -247,6 +343,15 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
     sess_mgr = SessionManager(controlled_clients={"mira-lab-client"}, ttl_seconds=300)
     temporal_hooks = TemporalProxyHooks(session_manager=sess_mgr, observation_graph=obs_graph)
     seq_detector = SequenceDetector(window_seconds=300, signal_ttl=120)
+
+    auth_mgr = AgentAuthManager(os.environ.get("MIRA_AGENT_AUTH_DB", "/var/lib/mira/agent_auth.db"))
+    manifest_secret = os.environ.get("MIRA_MANIFEST_SECRET", "mira-lab-manifest-secret")
+    lifecycle_mgr = TaskLifecycleManager(os.environ.get("MIRA_TASK_MANIFEST_DB", "/var/lib/mira/task_manifest.db"), signing_secret=manifest_secret)
+    budget_eng = ResourceBudgetEngine(os.environ.get("MIRA_BUDGETS_DB", "/var/lib/mira/budgets.db"))
+    ifc = InformationFlowController()
+    agent_policy = AgentPolicyEngine(auth_manager=auth_mgr, lifecycle_manager=lifecycle_mgr, budget_engine=budget_eng, ifc=ifc)
+    intent_assessor = IntentAssessor(model_client=classifier)
+
     return SoftwareAwareMiraAddon(
         policy_engine=policy,
         telemetry=telemetry,
@@ -255,6 +360,8 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
         sw_policy=sw_policy,
         temporal_hooks=temporal_hooks,
         sequence_detector=seq_detector,
+        agent_policy=agent_policy,
+        intent_assessor=intent_assessor,
     )
 
 

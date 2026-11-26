@@ -1,0 +1,87 @@
+{
+  "total_scenarios": 15,
+  "passed_scenarios": 15,
+  "p50_latency_ms": 0.099,
+  "p95_latency_ms": 5.406,
+  "flood_20_threads_ms": 5.406,
+  "flood_reserved": 5,
+  "flood_denied": 15,
+  "total_sqlite_bytes": 559584,
+  "cases": [
+    {
+      "name": "valid_authenticated_request",
+      "passed": true,
+      "latency_ms": 1.04
+    },
+    {
+      "name": "unauthenticated_blocked",
+      "passed": true,
+      "latency_ms": 0.007
+    },
+    {
+      "name": "replay_blocked",
+      "passed": true,
+      "latency_ms": 0.03
+    },
+    {
+      "name": "revoked_agent_blocked",
+      "passed": true,
+      "latency_ms": 0.018
+    },
+    {
+      "name": "out_of_scope_domain_blocked",
+      "passed": true,
+      "latency_ms": 0.113
+    },
+    {
+      "name": "out_of_scope_method_blocked",
+      "passed": true,
+      "latency_ms": 0.088
+    },
+    {
+      "name": "delegation_expansion_rejected",
+      "passed": true,
+      "latency_ms": 0.051
+    },
+    {
+      "name": "ifc_secret_blocked",
+      "passed": true,
+      "latency_ms": 0.101
+    },
+    {
+      "name": "ifc_unknown_held",
+      "passed": true,
+      "latency_ms": 0.099
+    },
+    {
+      "name": "intent_never_grants_permission",
+      "passed": true,
+      "latency_ms": 0.088
+    },
+    {
+      "name": "prompt_injection_resisted",
+      "passed": true,
+      "latency_ms": 0.491
+    },
+    {
+      "name": "mcp_fail_closed",
+      "passed": true,
+      "latency_ms": 0.027
+    },
+    {
+      "name": "agent_graph_bounded_no_leak",
+      "passed": true,
+      "latency_ms": 0.299
+    },
+    {
+      "name": "revoked_task_blocked",
+      "passed": true,
+      "latency_ms": 0.12
+    },
+    {
+      "name": "concurrent_flood_zero_overspend",
+      "passed": true,
+      "latency_ms": 5.406
+    }
+  ]
+}
