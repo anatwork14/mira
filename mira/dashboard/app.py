@@ -42,6 +42,10 @@ class SimRequest(BaseModel):
     allowlisted_hosts: list[str] = []
 
 
+class TaskRevokeRequest(BaseModel):
+    reason: str = "admin_revoked"
+
+
 @dataclass
 class DashboardState:
     """Mutable container wiring MIRA runtime components into the dashboard."""
@@ -52,6 +56,9 @@ class DashboardState:
     get_events: Callable[[int], list[SecurityEvent]] = lambda limit=100: []
     get_trust_profiles: Callable[[], list[TrustProfile]] = lambda: []
     get_software_passports: Callable[[], list[dict[str, Any]]] = lambda: []
+    get_agents: Callable[[], list[dict[str, Any]]] = lambda: []
+    get_tasks: Callable[[], list[dict[str, Any]]] = lambda: []
+    revoke_task: Optional[Callable[[str, str], dict[str, Any]]] = None
     inbox: SecurityInbox = field(default_factory=SecurityInbox)
     simulator: PolicySimulator = field(default_factory=PolicySimulator)
     get_settings: Callable[[], dict[str, Any]] = lambda: {
@@ -206,5 +213,22 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
             except Exception:
                 pass
         return data
+
+    @app.get("/api/agents")
+    def list_agents():
+        return {"agents": st.get_agents()}
+
+    @app.get("/api/tasks")
+    def list_tasks():
+        return {"tasks": st.get_tasks()}
+
+    @app.post("/api/tasks/{task_id}/revoke")
+    def revoke_agent_task(task_id: str, req: TaskRevokeRequest):
+        if st.revoke_task is None:
+            raise HTTPException(status_code=503, detail="Task lifecycle manager unavailable")
+        result = st.revoke_task(task_id, req.reason)
+        if not result.get("found", True):
+            raise HTTPException(status_code=404, detail=f"Task not found: {task_id}")
+        return result
 
     return app

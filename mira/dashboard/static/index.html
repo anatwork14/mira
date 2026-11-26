@@ -45,6 +45,7 @@
       <button data-tab="overview" class="active">Overview</button>
       <button data-tab="trust">Domain Trust Passport</button>
       <button data-tab="software">Software Trust Passport</button>
+      <button data-tab="agents">Agent Assurance</button>
       <button data-tab="inbox">Security Inbox</button>
       <button data-tab="simulator">Policy Simulator</button>
       <button data-tab="events">Security Events</button>
@@ -56,6 +57,7 @@
     <section id="tab-overview"></section>
     <section id="tab-trust" class="hidden"></section>
     <section id="tab-software" class="hidden"></section>
+    <section id="tab-agents" class="hidden"></section>
     <section id="tab-inbox" class="hidden"></section>
     <section id="tab-simulator" class="hidden">
       <div class="row">
@@ -84,7 +86,7 @@
     <section id="tab-settings" class="hidden"></section>
   </main>
   <script>
-    const tabs = ["overview", "trust", "software", "inbox", "simulator", "events", "knowledge", "settings"];
+    const tabs = ["overview", "trust", "software", "agents", "inbox", "simulator", "events", "knowledge", "settings"];
     document.getElementById("nav").addEventListener("click", (e) => {
       if (e.target.tagName !== "BUTTON") return;
       const t = e.target.dataset.tab;
@@ -115,6 +117,16 @@
         const el = document.getElementById("tab-software");
         if (!res.software.length) { el.innerHTML = `<div class="empty">No software passports recorded yet.</div>`; return; }
         el.innerHTML = `<table><thead><tr><th>Software</th><th>Publisher</th><th>Version</th><th>Domain Trust</th><th>Version Trust</th><th>Integrity</th><th>Authorized</th><th>CVEs</th></tr></thead><tbody>${res.software.map(s => `<tr><td>${s.software_name || s.software_id}</td><td>${s.publisher || "UNKNOWN"}</td><td>${s.resolved_version || "UNKNOWN"}</td><td>${s.domain_trust_status || "UNKNOWN"}</td><td>${s.version_trust_status || "UNKNOWN"}</td><td>${s.artifact_integrity || "UNKNOWN"}</td><td><span class="badge ${s.action_authorized ? 'ALLOW' : 'DENY'}">${s.action_authorized ? 'YES' : 'NO'}</span></td><td>${(s.cve_ids || []).join(", ") || "—"}</td></tr>`).join("")}</tbody></table>`;
+      } else if (t === "agents") {
+        const [aRes, tRes] = await Promise.all([fetch("/api/agents").then(r => r.json()), fetch("/api/tasks").then(r => r.json())]);
+        const el = document.getElementById("tab-agents");
+        const agentsHtml = aRes.agents.length
+          ? `<h3>Registered Agents</h3><table><thead><tr><th>Agent ID</th><th>Tier</th><th>Status</th><th>Origin</th></tr></thead><tbody>${aRes.agents.map(a => `<tr><td>${a.agent_id}</td><td>${a.trust_tier}</td><td><span class="badge ${a.status === 'ACTIVE' ? 'ALLOW' : 'DENY'}">${a.status}</span></td><td>${a.runtime_origin || "local"}</td></tr>`).join("")}</tbody></table>`
+          : `<div class="empty">No registered agents yet.</div>`;
+        const tasksHtml = tRes.tasks.length
+          ? `<h3 style="margin-top:16px;">Task Manifests &amp; Budgets</h3><table><thead><tr><th>Task ID</th><th>Agent</th><th>State</th><th>Max Data</th><th>Objective</th><th>Action</th></tr></thead><tbody>${tRes.tasks.map(tk => `<tr><td>${tk.task_id}</td><td>${tk.agent_id}</td><td><span class="badge ${tk.state === 'ACTIVE' ? 'ALLOW' : 'WARN'}">${tk.state}</span></td><td>${tk.max_data_class || "INTERNAL"}</td><td>${tk.objective_summary || "—"}</td><td>${tk.state === 'ACTIVE' ? `<button onclick="revokeTask('${tk.task_id}')">Revoke</button>` : "—"}</td></tr>`).join("")}</tbody></table>`
+          : `<div class="empty" style="margin-top:12px;">No agent tasks recorded yet.</div>`;
+        el.innerHTML = agentsHtml + tasksHtml;
       } else if (t === "inbox") {
         const res = await fetch("/api/inbox").then(r => r.json());
         const el = document.getElementById("tab-inbox");
@@ -156,6 +168,10 @@
       document.getElementById("sim-results").innerHTML = `<div class="card"><pre>${JSON.stringify(res, null, 2)}</pre></div>`;
     }
     loadTab("overview");
+    async function revokeTask(taskId) {
+      await fetch(`/api/tasks/${encodeURIComponent(taskId)}/revoke`, { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({reason: "dashboard_operator_revoke"}) });
+      loadTab("agents");
+    }
   </script>
 </body>
 </html>
