@@ -35,6 +35,17 @@ from mira.contracts import (
     SufficiencyResult,
     SufficiencyStatus,
     TemporalSignal,
+    AgentPrincipal,
+    BudgetReservation,
+    BudgetUsage,
+    DataClass,
+    IntentAlignmentLabel,
+    IntentAssessment,
+    ResourceBudget,
+    TaskLifecycleState,
+    TaskManifest,
+    ToolActionReceipt,
+    ToolActionRequest,
 )
 
 
@@ -172,6 +183,35 @@ class ContractTests(unittest.TestCase):
         case = SecurityCase(case_id="case-1", session_scope="sess-1", destination_scope="target.local", flow_ids=["f-1"], epistemic_label="POLICY_VIOLATION", review_status="pending-review")
         psd = PolicySimDiff(flow_id="f-1", canonical_host="target.local", current_decision=Decision.ALLOW, candidate_decision=Decision.WARN, change_type="NEWLY_HELD")
         for model in (sr, art, sc, oe, ts, ctp, case, psd):
+            reloaded = type(model).model_validate_json(model.model_dump_json())
+            self.assertEqual(reloaded, model)
+
+    def test_phase7_agent_contracts_roundtrip(self):
+        ap = AgentPrincipal(agent_id="agent-researcher", display_name="Researcher", key_id="k1", trust_tier="STANDARD", created_at=100)
+        rb = ResourceBudget(max_requests=10, max_bytes_out=4096)
+        bu = BudgetUsage(task_id="task-1", requests_used=2, bytes_out_used=512, updated_at=105)
+        br = BudgetReservation(reservation_id="res-1", task_id="task-1", agent_id="agent-researcher", requests=1, bytes_out=256, status="RESERVED", created_at=106)
+        tm = TaskManifest(
+            manifest_id="man-1",
+            task_id="task-1",
+            agent_id="agent-researcher",
+            owner_id="user-1",
+            objective_summary="Fetch docs from docs.local",
+            allowed_domains=["docs.local"],
+            allowed_methods=["GET"],
+            allowed_tools=["http_fetch"],
+            allowed_actions=["read"],
+            max_data_class=DataClass.INTERNAL,
+            budget=rb,
+            issued_at=100,
+            expires_at=400,
+            state=TaskLifecycleState.ACTIVE,
+            signature="deadbeef",
+        )
+        ia = IntentAssessment(task_id="task-1", agent_id="agent-researcher", flow_id="f-1", alignment=IntentAlignmentLabel.CONSISTENT, confidence=0.91)
+        tar = ToolActionRequest(request_id="req-1", agent_id="agent-researcher", task_id="task-1", tool_name="http_fetch", target_host="docs.local", data_class=DataClass.PUBLIC)
+        trec = ToolActionReceipt(receipt_id="rcpt-1", request_id="req-1", task_id="task-1", agent_id="agent-researcher", tool_name="http_fetch", decision=Decision.ALLOW, executed=True, data_class=DataClass.PUBLIC, timestamp=107)
+        for model in (ap, rb, bu, br, tm, ia, tar, trec):
             reloaded = type(model).model_validate_json(model.model_dump_json())
             self.assertEqual(reloaded, model)
 

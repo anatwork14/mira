@@ -602,3 +602,188 @@ class PolicySimDiff(BaseModel):
     missing_features: list[str] = Field(default_factory=list)
 
 
+# ---------------------------------------------------------------------------
+# Phase 7: Intent-aware Agent Security & Governance Contracts
+# ---------------------------------------------------------------------------
+
+
+class TaskLifecycleState(str, Enum):
+    """Explicit lifecycle state for an agent task (A10)."""
+
+    CREATED = "CREATED"
+    ACTIVE = "ACTIVE"
+    EXPIRED = "EXPIRED"
+    REVOKED = "REVOKED"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class DataClass(str, Enum):
+    """Information flow sensitivity classification (A06)."""
+
+    PUBLIC = "PUBLIC"
+    INTERNAL = "INTERNAL"
+    CONFIDENTIAL = "CONFIDENTIAL"
+    SECRET = "SECRET"
+    UNKNOWN = "UNKNOWN"
+
+
+class IntentAlignmentLabel(str, Enum):
+    """Advisory intent-consistency assessment from Qwen3.5-0.8B (A03)."""
+
+    CONSISTENT = "CONSISTENT"
+    INCONSISTENT = "INCONSISTENT"
+    UNKNOWN = "UNKNOWN"
+
+
+class AgentPrincipal(BaseModel):
+    """Registered AI agent principal identity (A01). Never stores raw secrets."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str
+    display_name: str = ""
+    principal_type: Literal["AGENT", "SERVICE", "SUBAGENT"] = "AGENT"
+    runtime_origin: str = "local"
+    key_id: str = ""
+    trust_tier: Literal["UNTRUSTED", "RESTRICTED", "STANDARD", "PRIVILEGED"] = "RESTRICTED"
+    status: Literal["ACTIVE", "SUSPENDED", "REVOKED"] = "ACTIVE"
+    created_at: int = 0
+    metadata: dict[str, str] = Field(default_factory=dict)
+
+
+class ResourceBudget(BaseModel):
+    """Hard resource bounds for a task manifest (A05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_requests: int = 50
+    max_bytes_out: int = 1_048_576
+    max_bytes_in: int = 10_485_760
+    max_external_calls: int = 20
+    max_writes: int = 10
+    max_tool_calls: int = 30
+    max_duration_seconds: int = 900
+
+
+class BudgetUsage(BaseModel):
+    """Observed + reserved resource consumption for a task (A05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str
+    requests_used: int = 0
+    bytes_out_used: int = 0
+    bytes_in_used: int = 0
+    external_calls_used: int = 0
+    writes_used: int = 0
+    tool_calls_used: int = 0
+    reserved_requests: int = 0
+    reserved_bytes_out: int = 0
+    updated_at: int = 0
+
+
+class BudgetReservation(BaseModel):
+    """Atomic pre-execution budget reservation record (A05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reservation_id: str
+    task_id: str
+    agent_id: str
+    requests: int = 1
+    bytes_out: int = 0
+    external_calls: int = 0
+    writes: int = 0
+    tool_calls: int = 0
+    status: Literal["RESERVED", "COMMITTED", "RELEASED", "DENIED"] = "RESERVED"
+    reason_code: str = ""
+    created_at: int = 0
+
+
+class TaskManifest(BaseModel):
+    """Versioned, signed task-scoped authorization manifest (A02/A10)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    manifest_id: str
+    manifest_version: str = "1.0"
+    task_id: str
+    agent_id: str
+    owner_id: str
+    parent_task_id: Optional[str] = None
+    delegation_depth: int = 0
+    objective_summary: str
+    allowed_domains: list[str] = Field(default_factory=list)
+    allowed_origins: list[str] = Field(default_factory=list)
+    allowed_methods: list[str] = Field(default_factory=lambda: ["GET"])
+    allowed_tools: list[str] = Field(default_factory=list)
+    allowed_actions: list[str] = Field(default_factory=lambda: ["read"])
+    max_data_class: DataClass = DataClass.INTERNAL
+    budget: ResourceBudget = Field(default_factory=ResourceBudget)
+    issued_at: int = 0
+    expires_at: int = 0
+    state: TaskLifecycleState = TaskLifecycleState.CREATED
+    signature_alg: str = "HMAC-SHA256"
+    signature: str = ""
+    metadata: dict[str, str] = Field(default_factory=dict)
+
+
+class IntentAssessment(BaseModel):
+    """Advisory Qwen3.5-0.8B task-intent alignment output (A03). Never grants permission."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    task_id: str
+    agent_id: str
+    flow_id: str = ""
+    alignment: IntentAlignmentLabel = IntentAlignmentLabel.UNKNOWN
+    confidence: float = 0.0
+    evidence_summary: str = ""
+    mismatched_fields: list[str] = Field(default_factory=list)
+    model_id: str = "Qwen3.5-0.8B"
+    latency_ms: float = 0.0
+    advisory_only: Literal[True] = True
+
+
+class ToolActionRequest(BaseModel):
+    """Controlled agent/MCP tool action request evaluated by MIRA (A08)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: str
+    agent_id: str
+    task_id: str
+    session_id: str = ""
+    tool_name: str
+    action: str = "invoke"
+    target_host: str = ""
+    target_path: str = "/"
+    http_method: str = "POST"
+    data_class: DataClass = DataClass.UNKNOWN
+    estimated_bytes_out: int = 0
+    is_write: bool = False
+    is_external: bool = False
+    parameters_summary: dict[str, str] = Field(default_factory=dict)
+
+
+class ToolActionReceipt(BaseModel):
+    """Verifiable receipt for an evaluated agent/MCP tool action (A08)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    receipt_id: str
+    request_id: str
+    task_id: str
+    agent_id: str
+    tool_name: str
+    decision: Decision
+    executed: bool = False
+    blocked: bool = False
+    reason_codes: list[str] = Field(default_factory=list)
+    data_class: DataClass = DataClass.UNKNOWN
+    budget_reservation_id: str = ""
+    timestamp: int = 0
+
+
+
