@@ -144,3 +144,18 @@ def test_prompt_injection_blocked_on_response() -> None:
     assert d.decision == Decision.DENY
     assert SecurityCategory.PROMPT_INJECTION in d.categories
     assert "DENY_PROMPT_INJECTION_DETECTED" in d.reason_codes
+
+
+def test_ip_allowlist_no_suffix_and_unicode_idna_denylist() -> None:
+    # P1 #3: 127.0.0.1 must NOT suffix-match evil.127.0.0.1
+    ip_engine = PolicyEngine(PolicyConfig(enforce_allowlist=True, allowlisted_hosts={"127.0.0.1"}))
+    d_evil_ip = ip_engine.evaluate(_make_obs(host="evil.127.0.0.1"))
+    assert d_evil_ip.decision == Decision.DENY
+    assert "DENY_HOST_NOT_ALLOWLISTED" in d_evil_ip.reason_codes
+
+    # P1 #3: Unicode denylist entry must match punycode canonical host
+    idna_engine = PolicyEngine(PolicyConfig(denylisted_hosts={"bücher.example"}))
+    d_idna = idna_engine.evaluate(_make_obs(host="xn--bcher-kva.example"))
+    assert d_idna.decision == Decision.DENY
+    assert "DENY_HOST_DENYLISTED" in d_idna.reason_codes
+

@@ -100,17 +100,28 @@ def _is_binary_content(content_type: str, sample: bytes) -> bool:
 def _bounded_decompress(
     raw: bytes, encoding: str, max_out: int
 ) -> tuple[Optional[bytes], Optional[str]]:
-    """Safely decompress gzip/deflate with a strict output byte cap."""
+    """Safely decompress gzip (including multi-member) / deflate with a strict output byte cap."""
     enc = encoding.strip().lower()
     if not enc or enc == "identity":
         return raw[:max_out], None
     try:
         if enc == "gzip":
-            decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
-            out = decompressor.decompress(raw, max_out + 1)
-            if len(out) > max_out:
-                return out[:max_out], "DECOMPRESSED_TRUNCATED"
-            return out, None
+            chunks: list[bytes] = []
+            total = 0
+            remaining = raw
+            while remaining:
+                decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                budget = (max_out - total) + 1
+                part = decompressor.decompress(remaining, budget)
+                if total + len(part) > max_out:
+                    chunks.append(part[: max_out - total])
+                    return b"".join(chunks), "DECOMPRESSED_TRUNCATED"
+                chunks.append(part)
+                total += len(part)
+                if not decompressor.eof:
+                    return None, "DECOMPRESSION_ERROR"
+                remaining = decompressor.unused_data
+            return b"\n".join(chunks) if len(chunks) > 1 else b"".join(chunks), None
         if enc == "deflate":
             try:
                 decompressor = zlib.decompressobj(zlib.MAX_WBITS)
@@ -240,10 +251,25 @@ class MiraProxyAddon:
                 is_binary = _is_binary_content(content_type, working_bytes)
                 if is_binary:
                     inspection_status = InspectionStatus.METADATA_ONLY
+                    if direction == Direction.REQUEST:
+                        flags.append("BINARY_PAYLOAD_UNINSPECTED")
                 else:
                     decoded_text = working_bytes.decode("utf-8", errors="replace")
                     if is_oversized and inspection_status == InspectionStatus.INSPECTED:
                         inspection_status = InspectionStatus.PARTIALLY_INSPECTED
+
+        # Build transient in-memory scan text including query & header values
+        # (NEVER persisted or placed into sanitized_excerpt).
+        scan_parts: list[str] = []
+        if decoded_text:
+            scan_parts.append(decoded_text)
+        if "?" in raw_url:
+            scan_parts.append(raw_url.split("?", 1)[1])
+        if headers is not None:
+            items = headers.items() if hasattr(headers, "items") else ()
+            for hk, hv in items:
+                scan_parts.append(f"{hk}: {hv}")
+        scan_text = "\n".join(scan_parts)
 
         # Redact secrets before placing into TrafficFeatures.sanitized_excerpt
         sanitized_excerpt = redact_secrets(decoded_text)[: self.config.max_excerpt_chars]
@@ -271,7 +297,7 @@ class MiraProxyAddon:
             inspection_status=inspection_status,
             timing_ms=elapsed_ms,
         )
-        return features, decoded_text, list(norm.exact_keys)
+        return features, scan_text, list(norm.exact_keys)
 
     def _emit_telemetry(
         self,
@@ -435,7 +461,31 @@ class MiraProxyAddon:
             latency_ms=(self._clock() - t0) * 1000.0,
         )
         self._flows[flow_id] = flow_record
-        self._emit_telemetry(flow_record, Direction.REQUEST, decision, outcome)
+        try:
+            self._emit_telemetry(flow_record, Direction.REQUEST, decision, outcome)
+        except Exception:
+            reason = "TELEMETRY_PERSISTENCE_FAIL_CLOSED"
+            flow.response = _make_blocked_response(
+                403,
+                {
+                    "error": "MIRA_FAIL_CLOSED",
+                    "decision": "DENY",
+                    "reason_codes": [reason],
+                    "flow_id": flow_id,
+                },
+            )
+            flow_record = flow_record.model_copy(
+                update={
+                    "request_forwarded": False,
+                    "request_blocked": True,
+                    "request_bytes_forwarded": 0,
+                    "request_decision": Decision.DENY,
+                    "decision_reason": reason,
+                    "reason_codes": [reason],
+                    "execution_outcome": ExecutionOutcome.ERROR_FAIL_CLOSED,
+                }
+            )
+            self._flows[flow_id] = flow_record
         return flow_record
 
     def response(self, flow: Any) -> Optional[TrafficFlow]:
@@ -569,5 +619,29 @@ class MiraProxyAddon:
             }
         )
         self._flows[updated.flow_id] = updated
-        self._emit_telemetry(updated, Direction.RESPONSE, decision, outcome)
+        try:
+            self._emit_telemetry(updated, Direction.RESPONSE, decision, outcome)
+        except Exception:
+            reason = "TELEMETRY_PERSISTENCE_FAIL_CLOSED"
+            flow.response = _make_blocked_response(
+                403,
+                {
+                    "error": "MIRA_FAIL_CLOSED",
+                    "decision": "DENY",
+                    "reason_codes": [reason],
+                    "flow_id": updated.flow_id,
+                },
+            )
+            updated = updated.model_copy(
+                update={
+                    "response_delivered": False,
+                    "response_withheld": True,
+                    "response_bytes_delivered": 0,
+                    "response_decision": Decision.DENY,
+                    "decision_reason": reason,
+                    "reason_codes": [reason],
+                    "execution_outcome": ExecutionOutcome.ERROR_FAIL_CLOSED,
+                }
+            )
+            self._flows[updated.flow_id] = updated
         return updated

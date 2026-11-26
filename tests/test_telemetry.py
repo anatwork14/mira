@@ -111,6 +111,41 @@ def test_telemetry_privacy_guard_rejects_secrets_and_headers(tmp_path: Path) -> 
 
         assert store.db_stats()["events_count"] == 0
 
+        # P1 #4: Every field on ExecutionReceipt (including http_method, model_version) is checked
+        bad_method_receipt = ExecutionReceipt(
+            receipt_id="rcpt-bad-method",
+            flow_id="flow-bad",
+            direction=Direction.REQUEST,
+            canonical_host="target.local",
+            http_method="AKIAIOSFODNN7EXAMPLE",
+            decision=Decision.ALLOW,
+            execution_outcome=ExecutionOutcome.FORWARDED,
+            inspection_coverage=InspectionStatus.INSPECTED,
+            policy_version="0.1.0",
+            knowledge_version=0,
+            model_version="none",
+        )
+        with pytest.raises(PrivacyViolationError):
+            store.record_receipt(bad_method_receipt)
+
+        bad_model_receipt = ExecutionReceipt(
+            receipt_id="rcpt-bad-model",
+            flow_id="flow-bad",
+            direction=Direction.REQUEST,
+            canonical_host="target.local",
+            http_method="POST",
+            decision=Decision.ALLOW,
+            execution_outcome=ExecutionOutcome.FORWARDED,
+            inspection_coverage=InspectionStatus.INSPECTED,
+            policy_version="0.1.0",
+            knowledge_version=0,
+            model_version="Authorization: Bearer SYNTHETIC_PRIVATE",
+        )
+        with pytest.raises(PrivacyViolationError):
+            store.record_receipt(bad_model_receipt)
+
+        assert store.db_stats()["receipts_count"] == 0
+
 
 def test_telemetry_retention_pruning(tmp_path: Path) -> None:
     db_file = tmp_path / "telemetry.db"

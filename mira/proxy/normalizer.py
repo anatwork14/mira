@@ -223,14 +223,6 @@ def canonicalize_url(raw_url: str) -> NormalizedURL:
     path_summary = sanitize_path(parts.path, parts.query)
 
     exact_keys = [f"domain:{host}", f"origin:{canonical_origin}"]
-    # Add parent registrable-like suffix key if multi-label domain
-    if ":" not in host:
-        try:
-            ipaddress.ip_address(host)
-        except ValueError:
-            labels = host.split(".")
-            if len(labels) >= 2:
-                exact_keys.append(f"domain:{'.'.join(labels[-2:])}")
 
     return NormalizedURL(
         scheme=scheme,

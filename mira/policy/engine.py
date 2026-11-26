@@ -139,12 +139,10 @@ def detect_prompt_injection(text: str) -> list[str]:
 
 
 def _host_matches_domain(host: str, domain: str) -> bool:
-    """Strict domain boundary match (exact or subdomain). Never naive substring."""
-    h = host.strip().lower().rstrip(".")
-    d = domain.strip().lower().rstrip(".")
-    if not h or not d:
-        return False
-    return h == d or h.endswith("." + d)
+    """Strict domain/IP boundary match with IDNA normalization. Never naive substring or IP suffix."""
+    from mira.proxy.normalizer import host_matches_scope
+
+    return host_matches_scope(host, domain)
 
 
 @dataclass
@@ -168,6 +166,10 @@ class PolicyConfig:
             "UNVERIFIED_CONTENT_TYPE",
             "STREAMING_TRUNCATED",
             "INSPECTION_TIMEOUT",
+            "DECOMPRESSION_UNAVAILABLE",
+            "DECOMPRESSION_ERROR",
+            "DECOMPRESSED_TRUNCATED",
+            "BINARY_PAYLOAD_UNINSPECTED",
         }
     )
 

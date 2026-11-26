@@ -143,13 +143,7 @@ class TelemetryStore:
 
     def record_receipt(self, receipt: ExecutionReceipt) -> None:
         """Persist a sanitized ExecutionReceipt."""
-        _validate_privacy_safe(
-            {
-                "canonical_host": receipt.canonical_host,
-                "reason_codes": receipt.reason_codes,
-                "evidence_ids": receipt.evidence_ids,
-            }
-        )
+        _validate_privacy_safe(receipt.model_dump(mode="json"))
         with self._lock:
             self._conn.execute(
                 """
@@ -181,16 +175,7 @@ class TelemetryStore:
 
     def record_event(self, event: SecurityEvent) -> None:
         """Persist a sanitized SecurityEvent."""
-        _validate_privacy_safe(
-            {
-                "canonical_host": event.canonical_host,
-                "content_type": event.content_type,
-                "reason_codes": event.reason_codes,
-                "matched_rule_ids": event.matched_rule_ids,
-                "evidence_ids": event.evidence_ids,
-                "safe_resolution": event.safe_resolution,
-            }
-        )
+        _validate_privacy_safe(event.model_dump(mode="json"))
         with self._lock:
             self._conn.execute(
                 """
@@ -229,6 +214,7 @@ class TelemetryStore:
 
     def record_metrics(self, metrics: ResourceMetrics) -> None:
         """Persist a ResourceMetrics snapshot."""
+        _validate_privacy_safe(metrics.model_dump(mode="json"))
         with self._lock:
             self._conn.execute(
                 "INSERT INTO resource_metrics (timestamp, payload_json) VALUES (?, ?)",

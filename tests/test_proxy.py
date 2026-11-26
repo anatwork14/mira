@@ -207,3 +207,91 @@ def test_addon_handles_oversized_gzip_chunked_binary_streaming_and_timeout() -> 
     assert rec_to.execution_outcome == ExecutionOutcome.ERROR_FAIL_CLOSED
     assert rec_to.request_blocked is True
     assert f_to.response is not None and f_to.response.status_code == 503
+
+
+def test_p1_regressions_multimember_gzip_encoding_binary_query_header_keys_and_fail_closed(
+    tmp_path: Any,
+) -> None:
+    from mira.storage.telemetry import TelemetryStore
+
+    secret = b"AKIAIOSFODNN7EXAMPLE"
+    addon = MiraProxyAddon()
+
+    # P1 #1: Multi-member gzip secret in second member must be detected and denied
+    f_gz2 = _MockFlow(
+        id="f-gz2",
+        request=_MockMessage(
+            method="POST",
+            url="https://target.local/",
+            headers={"Content-Encoding": "gzip", "Content-Type": "text/plain"},
+            content=gzip.compress(b"hello") + gzip.compress(secret),
+        ),
+    )
+    r_gz2 = addon.request(f_gz2)
+    assert r_gz2.request_decision == Decision.DENY
+    assert r_gz2.request_forwarded is False
+
+    # P1 #2: Unsupported encoding (br) on outbound request must WARN/hold
+    f_br = _MockFlow(
+        id="f-br",
+        request=_MockMessage(
+            method="POST",
+            url="https://target.local/",
+            headers={"Content-Encoding": "br"},
+            content=secret,
+        ),
+    )
+    r_br = addon.request(f_br)
+    assert r_br.request_decision == Decision.WARN
+    assert r_br.request_forwarded is False
+
+    # P1 #2: Binary outbound upload must WARN/hold
+    f_bin_req = _MockFlow(
+        id="f-bin-req",
+        request=_MockMessage(
+            method="POST",
+            url="https://target.local/",
+            headers={"Content-Type": "application/octet-stream"},
+            content=secret,
+        ),
+    )
+    r_bin_req = addon.request(f_bin_req)
+    assert r_bin_req.request_decision == Decision.WARN
+    assert r_bin_req.request_forwarded is False
+
+    # P1 #2: Query & header secrets must be detected and denied
+    f_q = _MockFlow(
+        id="f-q",
+        request=_MockMessage(method="GET", url=f"https://target.local/?token={secret.decode()}"),
+    )
+    assert addon.request(f_q).request_decision == Decision.DENY
+
+    f_h = _MockFlow(
+        id="f-h",
+        request=_MockMessage(
+            method="GET",
+            url="https://target.local/",
+            headers={"Authorization": f"Bearer {secret.decode()}"},
+        ),
+    )
+    assert addon.request(f_h).request_decision == Decision.DENY
+
+    # P1 #3: Parent TLD domain:co.uk must NOT be emitted as exact key
+    norm_uk = canonicalize_url("https://attacker.co.uk")
+    assert "domain:co.uk" not in norm_uk.exact_keys
+    assert "domain:attacker.co.uk" in norm_uk.exact_keys
+
+    # P1 #5: Telemetry persistence failure must fail closed (never forward)
+    with TelemetryStore(tmp_path / "t.db") as store:
+        addon_t = MiraProxyAddon(telemetry=store)
+        f_leak = _MockFlow(
+            id="f-leak",
+            request=_MockMessage(method=secret.decode(), url="https://target.local/"),
+        )
+        r_leak = addon_t.request(f_leak)
+        assert r_leak.request_decision == Decision.DENY
+        assert r_leak.request_forwarded is False
+        assert r_leak.execution_outcome == ExecutionOutcome.ERROR_FAIL_CLOSED
+        assert f_leak.response is not None
+        assert len(store.list_receipts()) == 0
+
