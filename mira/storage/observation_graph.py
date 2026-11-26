@@ -10,6 +10,7 @@ Invariants:
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import time
@@ -19,6 +20,18 @@ from typing import Any, Optional
 
 from mira.contracts import Decision, Direction, ObservationEvent
 from mira.storage.telemetry import _validate_privacy_safe
+
+_REASON_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_:-]{1,63}$")
+_INDICATOR_KEY_RE = re.compile(r"^[a-z][a-z0-9_-]{1,31}:[A-Za-z0-9._:/-]{1,253}$")
+
+
+def _validate_event_codes(event: ObservationEvent) -> None:
+    for code in event.reason_codes:
+        if not isinstance(code, str) or not _REASON_CODE_RE.fullmatch(code):
+            raise ValueError(f"Invalid reason_code format (free-form prose forbidden): {code!r}")
+    for key in event.indicator_keys:
+        if not isinstance(key, str) or not _INDICATOR_KEY_RE.fullmatch(key):
+            raise ValueError(f"Invalid indicator_key format: {key!r}")
 
 ALLOWED_RELATIONS = frozenset(
     {
@@ -140,14 +153,38 @@ class ObservationGraph:
         relation: str,
         session_id: str,
         expires_at: int,
+        *,
+        now: Optional[int] = None,
     ) -> None:
         if relation not in ALLOWED_RELATIONS:
             raise ValueError(f"Unsupported observation graph relation: {relation!r}")
         _validate_privacy_safe({"src": src, "dst": dst, "session_id": session_id})
+        ts = int(time.time()) if now is None else int(now)
         with self._lock:
+            self.evict_expired(now=ts)
+            src_row = self._conn.execute(
+                "SELECT session_id, expires_at FROM obs_events WHERE event_id = ? AND expires_at > ?",
+                (src, ts),
+            ).fetchone()
+            if src_row is None or src_row["session_id"] != session_id:
+                raise ValueError("Edge source must be an active event in the same session")
+
+            dst_row = self._conn.execute(
+                "SELECT session_id, expires_at FROM obs_events WHERE event_id = ?",
+                (dst,),
+            ).fetchone()
+            if dst_row is not None and dst_row["session_id"] != session_id:
+                raise ValueError("Cross-session edges are forbidden")
+
+            clamped_exp = min(int(expires_at), int(src_row["expires_at"]), ts + self.window_seconds)
+            if dst_row is not None:
+                clamped_exp = min(clamped_exp, int(dst_row["expires_at"]))
+            if clamped_exp <= ts:
+                return
+
             self._conn.execute(
                 "INSERT OR REPLACE INTO obs_edges (src, dst, relation, session_id, expires_at) VALUES (?, ?, ?, ?, ?)",
-                (src, dst, relation, session_id, int(expires_at)),
+                (src, dst, relation, session_id, clamped_exp),
             )
             self._conn.commit()
 
@@ -160,10 +197,17 @@ class ObservationGraph:
     ) -> None:
         """Persist a sanitized ObservationEvent with automatic PRECEDES/TARGETS/indicator edges."""
         _validate_privacy_safe(event.model_dump(mode="json"))
+        _validate_event_codes(event)
         ts = event.observed_at if now is None else int(now)
+        if event.observed_at > ts:
+            raise ValueError("Future-dated observation events are forbidden")
+        if event.expires_at <= event.observed_at:
+            raise ValueError("Observation expires_at must be greater than observed_at")
 
         # Enforce window_seconds cap on expires_at
-        capped_expires = min(event.expires_at, event.observed_at + self.window_seconds)
+        capped_expires = min(event.expires_at, event.observed_at + self.window_seconds, ts + self.window_seconds)
+        if capped_expires <= ts:
+            return
 
         with self._lock:
             self.evict_expired(now=ts)
@@ -258,6 +302,14 @@ class ObservationGraph:
         ts = int(time.time()) if now is None else int(now)
         with self._lock:
             self.evict_expired(now=ts)
+            start_row = self._conn.execute(
+                "SELECT session_id FROM obs_events WHERE event_id = ? AND observed_at <= ? AND expires_at > ?",
+                (start_id, ts, ts),
+            ).fetchone()
+            if start_row is None:
+                return {"nodes": [], "edges": [], "truncated": False}
+            session_id = start_row["session_id"]
+
             visited: set[str] = {start_id}
             edges: list[dict[str, str]] = []
             queue: deque[tuple[str, int]] = deque([(start_id, 0)])
@@ -268,18 +320,10 @@ class ObservationGraph:
                 if depth >= hops:
                     continue
                 rows = self._conn.execute(
-                    "SELECT src, dst, relation, session_id FROM obs_edges WHERE src = ? AND expires_at > ?",
-                    (curr, ts),
+                    "SELECT src, dst, relation, session_id FROM obs_edges WHERE src = ? AND session_id = ? AND expires_at > ?",
+                    (curr, session_id, ts),
                 ).fetchall()
                 for r in rows:
-                    edges.append(
-                        {
-                            "src": r["src"],
-                            "dst": r["dst"],
-                            "relation": r["relation"],
-                            "session_id": r["session_id"],
-                        }
-                    )
                     nxt = r["dst"]
                     if nxt not in visited:
                         if len(visited) >= max_nodes:
@@ -287,6 +331,14 @@ class ObservationGraph:
                             continue
                         visited.add(nxt)
                         queue.append((nxt, depth + 1))
+                    edges.append(
+                        {
+                            "src": r["src"],
+                            "dst": nxt,
+                            "relation": r["relation"],
+                            "session_id": r["session_id"],
+                        }
+                    )
 
         return {"nodes": sorted(visited), "edges": edges, "truncated": truncated}
 

@@ -69,7 +69,7 @@ class TemporalProxyHooks:
             expires_at=ts + self.observation_graph.window_seconds,
         )
         self.observation_graph.record_event(ev, verified_session=ctx.is_verified, now=ts)
-        self._flow_request_event[flow_id] = ev.event_id
+        self._flow_request_event[flow_id] = (ev.event_id, ctx.session_id)
 
         if decision in (Decision.DENY, Decision.WARN):
             self.observation_graph.add_edge(
@@ -78,6 +78,7 @@ class TemporalProxyHooks:
                 "BLOCKED_BY",
                 ctx.session_id,
                 ev.expires_at,
+                now=ts,
             )
         return ctx, ev
 
@@ -113,15 +114,19 @@ class TemporalProxyHooks:
         )
         self.observation_graph.record_event(ev, verified_session=ctx.is_verified, now=ts)
 
-        req_eid = self._flow_request_event.get(flow_id)
-        if req_eid:
-            self.observation_graph.add_edge(
-                ev.event_id,
-                req_eid,
-                "RESPONSE_TO",
-                ctx.session_id,
-                ev.expires_at,
-            )
+        req_info = self._flow_request_event.get(flow_id)
+        if req_info is not None:
+            req_eid, req_sid = req_info
+            # Never link a new response session into an expired prior request session
+            if req_sid == ctx.session_id:
+                self.observation_graph.add_edge(
+                    ev.event_id,
+                    req_eid,
+                    "RESPONSE_TO",
+                    ctx.session_id,
+                    ev.expires_at,
+                    now=ts,
+                )
         if decision in (Decision.DENY, Decision.WARN):
             self.observation_graph.add_edge(
                 ev.event_id,
@@ -129,5 +134,6 @@ class TemporalProxyHooks:
                 "WITHHELD_BY",
                 ctx.session_id,
                 ev.expires_at,
+                now=ts,
             )
         return ctx, ev
