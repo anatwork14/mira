@@ -60,7 +60,7 @@ class PolicyBundleManager:
         db_str = str(db_path)
         if db_str != ":memory:":
             Path(db_str).parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(db_str, check_same_thread=False, timeout=5.0)
+        self._conn = sqlite3.connect(db_str, check_same_thread=False, timeout=5.0, isolation_level=None)
         self._conn.execute("PRAGMA journal_mode=WAL;")
         self._conn.execute(
             """
@@ -73,7 +73,6 @@ class PolicyBundleManager:
             )
             """
         )
-        self._conn.commit()
 
     def register_issuer(self, issuer_id: str, key_id: str, public_key: Ed25519PublicKey) -> None:
         with self._lock:
@@ -157,22 +156,28 @@ class PolicyBundleManager:
             self._verify_bundle_locked(
                 bundle, expected_org_id=expected_org_id, expected_tenant_id=expected_tenant_id, ts=ts
             )
-            row = self._conn.execute(
-                "SELECT policy_version, content_digest FROM policy_bundle_hwm WHERE tenant_id=? AND org_id=?",
-                (expected_tenant_id, expected_org_id),
-            ).fetchone()
-            if row is not None:
-                hwm_ver, hwm_dig = int(row[0]), str(row[1])
-                if bundle.policy_version < hwm_ver:
-                    raise PolicyBundleError(f"Policy rollback rejected: {bundle.policy_version} < {hwm_ver}")
-                if bundle.policy_version == hwm_ver and bundle.content_digest_sha256 != hwm_dig:
-                    raise PolicyBundleError("Conflicting bundle content at same policy_version")
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute(
+                    "SELECT policy_version, content_digest FROM policy_bundle_hwm WHERE tenant_id=? AND org_id=?",
+                    (expected_tenant_id, expected_org_id),
+                ).fetchone()
+                if row is not None:
+                    hwm_ver, hwm_dig = int(row[0]), str(row[1])
+                    if bundle.policy_version < hwm_ver:
+                        raise PolicyBundleError(f"Policy rollback rejected: {bundle.policy_version} < {hwm_ver}")
+                    if bundle.policy_version == hwm_ver and bundle.content_digest_sha256 != hwm_dig:
+                        raise PolicyBundleError("Conflicting bundle content at same policy_version")
 
-            self._conn.execute(
-                "INSERT OR REPLACE INTO policy_bundle_hwm VALUES (?, ?, ?, ?)",
-                (expected_tenant_id, expected_org_id, bundle.policy_version, bundle.content_digest_sha256),
-            )
-            self._conn.commit()
+                self._conn.execute(
+                    "INSERT OR REPLACE INTO policy_bundle_hwm VALUES (?, ?, ?, ?)",
+                    (expected_tenant_id, expected_org_id, bundle.policy_version, bundle.content_digest_sha256),
+                )
+                self._conn.execute("COMMIT")
+            except Exception:
+                if self._conn.in_transaction:
+                    self._conn.execute("ROLLBACK")
+                raise
             stored = bundle.model_copy(deep=True)
             self._active_bundles[(expected_tenant_id, expected_org_id)] = stored
             return stored.model_copy(deep=True)
@@ -184,12 +189,22 @@ class PolicyBundleManager:
         *,
         now: Optional[int] = None,
     ) -> Optional[SignedPolicyBundle]:
-        """Re-verify expiry, offline cap, issuer/key revocation, and signature at consumption time."""
+        """Re-verify expiry, offline cap, issuer/key revocation, signature, and DB HWM at consumption time."""
         ts = int(time.time()) if now is None else int(now)
         with self._lock:
             active = self._active_bundles.get((tenant_id, org_id))
             if active is None:
                 return None
+            row = self._conn.execute(
+                "SELECT policy_version, content_digest FROM policy_bundle_hwm WHERE tenant_id=? AND org_id=?",
+                (tenant_id, org_id),
+            ).fetchone()
+            if row is not None:
+                hwm_ver, hwm_dig = int(row[0]), str(row[1])
+                if active.policy_version < hwm_ver or (
+                    active.policy_version == hwm_ver and active.content_digest_sha256 != hwm_dig
+                ):
+                    return None
             try:
                 self._verify_bundle_locked(active, expected_org_id=org_id, expected_tenant_id=tenant_id, ts=ts)
             except PolicyBundleError:

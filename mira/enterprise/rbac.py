@@ -103,6 +103,7 @@ class EnterpriseAuthRBAC:
         self._lock = threading.RLock()
         self._active_key_id = "k1"
         self._keys: dict[str, bytes] = {"k1": secrets.token_bytes(32)}
+        self._issued_sessions: dict[str, AuthSession] = {}
         self._revoked_principals: set[str] = set()
         self._revoked_sessions: set[str] = set()
         self.audit_log: list[dict[str, Any]] = []
@@ -156,6 +157,7 @@ class EnterpriseAuthRBAC:
             payload = f"{sid}|{principal_id}|{org_id}|{tenant_id}|{role.value}|{ts}|{exp}|{kid}"
             sig = hmac.new(self._keys[kid], payload.encode("utf-8"), hashlib.sha256).hexdigest()
             sess = AuthSession(sid, principal_id, org_id, tenant_id, role, ts, exp, kid)
+            self._issued_sessions[sid] = sess
             self._record_audit("session:issue", principal_id, tenant_id, True, "ISSUED", ts)
             return f"{payload}|{sig}", sess
 
@@ -224,6 +226,10 @@ class EnterpriseAuthRBAC:
         """Default-deny authorization check with tenant match and audit logging."""
         ts = int(time.time()) if now is None else int(now)
         with self._lock:
+            authoritative = self._issued_sessions.get(session.session_id)
+            if authoritative is None or authoritative != session:
+                self._record_audit(permission, session.principal_id, session.tenant_id, False, "TAMPERED_SESSION", ts)
+                raise PermissionDeniedError("Unrecognized or tampered session")
             if session.key_id not in self._keys:
                 self._record_audit(permission, session.principal_id, session.tenant_id, False, "RETIRED_KEY", ts)
                 raise PermissionDeniedError("Session signed by retired or unknown key")

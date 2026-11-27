@@ -66,7 +66,7 @@ class EndpointEnrollmentManager:
                     "modify_system_routing": False,
                 }
             ]
-        return ep
+        return ep.model_copy(deep=True)
 
     def rotate_credential(self, device_id: str, *, tenant_id: str, org_id: str) -> ManagedEndpoint:
         key = (tenant_id, org_id, device_id)
@@ -76,7 +76,7 @@ class EndpointEnrollmentManager:
                 raise ValueError(f"Endpoint {device_id!r} is not ACTIVE in scope")
             updated = ep.model_copy(update={"credential_key_id": f"ekey-{secrets.token_hex(8)}"})
             self._endpoints[key] = updated
-            return updated
+            return updated.model_copy(deep=True)
 
     def heartbeat(
         self,
@@ -108,7 +108,7 @@ class EndpointEnrollmentManager:
                 }
             )
             self._endpoints[key] = updated
-            return updated
+            return updated.model_copy(deep=True)
 
     def is_offline_expired(self, device_id: str, *, tenant_id: str, org_id: str, now: Optional[int] = None) -> bool:
         ts = int(time.time()) if now is None else int(now)
@@ -126,7 +126,7 @@ class EndpointEnrollmentManager:
                 raise KeyError(f"Unknown endpoint in scope: {device_id}")
             updated = ep.model_copy(update={"enrollment_status": EnrollmentStatus.REVOKED, "health_status": "revoked"})
             self._endpoints[key] = updated
-            return updated
+            return updated.model_copy(deep=True)
 
     def update_config(self, device_id: str, new_cfg: dict[str, Any], *, tenant_id: str, org_id: str) -> dict[str, Any]:
         if new_cfg.get("auto_install_ca") is True or new_cfg.get("modify_system_routing") is True:
@@ -150,4 +150,5 @@ class EndpointEnrollmentManager:
 
     def get(self, device_id: str, *, tenant_id: str, org_id: str) -> Optional[ManagedEndpoint]:
         with self._lock:
-            return self._endpoints.get((tenant_id, org_id, device_id))
+            ep = self._endpoints.get((tenant_id, org_id, device_id))
+            return ep.model_copy(deep=True) if ep is not None else None

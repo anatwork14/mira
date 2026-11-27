@@ -281,4 +281,34 @@ def test_p1_regressions_all_six_phase9_findings(tmp_path: Path) -> None:
     )
     with pytest.raises(PolicyBundleError, match="rollback"):
         pmgr2.verify_and_activate(b_v1, expected_org_id="org-a", expected_tenant_id="tenant-a", now=1200)
+
+    # Remaining P1 #1: Tampered AuthSession (mutated role) rejected by authorize()
+    from dataclasses import replace
+
+    rbac2 = EnterpriseAuthRBAC()
+    _, std_sess = rbac2.issue_session_token(
+        principal_id="u-std", org_id="org-a", tenant_id="tenant-a", role=EnterpriseRole.STANDARD_USER, now=1000
+    )
+    forged_sess = replace(std_sess, role=EnterpriseRole.ORG_ADMIN)
+    with pytest.raises(PermissionDeniedError, match="tampered"):
+        rbac2.authorize(forged_sess, "policy:publish", target_tenant_id="tenant-a", now=1005)
+
+    # Remaining P1 #2: Mutating returned ManagedEndpoint does NOT mutate internal state
+    emgr = EndpointEnrollmentManager()
+    ep_ret = emgr.enroll(device_id="dev-mut", org_id="org-a", tenant_id="tenant-a", now=1000)
+    ep_ret.enrollment_status = EnrollmentStatus.REVOKED
+    assert emgr.get("dev-mut", tenant_id="tenant-a", org_id="org-a").enrollment_status == EnrollmentStatus.ACTIVE
+
+    # Remaining P1 #3: Stale cached bundle in pmgr_a returns None once pmgr_b activates v3 in shared DB
+    pmgr_a = PolicyBundleManager(offline_cap_seconds=3600, db_path=hwm_db)
+    pmgr_a.register_issuer("iss-1", "k1", priv.public_key())
+    pmgr_a.verify_and_activate(b_v2, expected_org_id="org-a", expected_tenant_id="tenant-a", now=1200)
+    assert pmgr_a.get_active("tenant-a", "org-a", now=1205) is not None
+
+    b_v3 = PolicyBundleManager.sign_bundle(
+        b_v2.model_copy(update={"bundle_id": "b-v3", "policy_version": 3}), priv
+    )
+    pmgr2.verify_and_activate(b_v3, expected_org_id="org-a", expected_tenant_id="tenant-a", now=1210)
+    assert pmgr_a.get_active("tenant-a", "org-a", now=1215) is None
+    pmgr_a.close()
     pmgr2.close()
