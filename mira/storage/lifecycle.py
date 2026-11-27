@@ -9,6 +9,7 @@ Invariants:
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
@@ -130,8 +131,25 @@ class StorageLifecycleManager:
 
         dest = Path(dest_db_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
+        lock_path = dest.with_suffix(".restore.lock")
 
-        # P1 #3: Preserve live terminal/revoked states from existing dest DB before restore
+        # P1 #2: Hold exclusive fcntl.flock across snapshot -> stage -> sanitize -> os.replace
+        with lock_path.open("a+") as lock_fp:
+            fcntl.flock(lock_fp.fileno(), fcntl.LOCK_EX)
+            try:
+                return self._restore_locked(backup_file, dest, revoked_ids=revoked_ids, ts=ts)
+            finally:
+                fcntl.flock(lock_fp.fileno(), fcntl.LOCK_UN)
+
+    def _restore_locked(
+        self,
+        backup_file: Path,
+        dest: Path,
+        *,
+        revoked_ids: Iterable[str],
+        ts: int,
+    ) -> dict[str, Any]:
+        # Preserve live terminal/revoked states from existing dest DB before restore
         live_revoked_tasks: set[str] = set(revoked_ids)
         live_revoked_evidence: set[str] = set(revoked_ids)
         if dest.exists():
@@ -203,16 +221,33 @@ class StorageLifecycleManager:
                             )
                         purged += 1
 
-            # P1 #1: Merge durable evidence revocation tombstones into restored DB
+            # P1 #1: Merge durable evidence revocation tombstones respecting KnowledgeStore schema (revoked_at)
             if "evidence" in tables or "revoked_evidence" in tables or live_revoked_evidence:
                 if "evidence" in tables or "revoked_evidence" in tables:
-                    dst_conn.execute("CREATE TABLE IF NOT EXISTS revoked_evidence (id TEXT PRIMARY KEY)")
+                    dst_conn.execute(
+                        "CREATE TABLE IF NOT EXISTS revoked_evidence (id TEXT PRIMARY KEY, revoked_at INTEGER NOT NULL DEFAULT 0)"
+                    )
+                    rev_cols = {
+                        r[1] for r in dst_conn.execute("PRAGMA table_info(revoked_evidence)").fetchall()
+                    }
                     for rid in live_revoked_evidence:
-                        dst_conn.execute("INSERT OR IGNORE INTO revoked_evidence (id) VALUES (?)", (rid,))
+                        if "revoked_at" in rev_cols:
+                            dst_conn.execute(
+                                "INSERT OR IGNORE INTO revoked_evidence (id, revoked_at) VALUES (?, ?)",
+                                (rid, ts),
+                            )
+                        else:
+                            dst_conn.execute(
+                                "INSERT OR IGNORE INTO revoked_evidence (id) VALUES (?)",
+                                (rid,),
+                            )
                 if "evidence" in tables:
                     purged += dst_conn.execute("DELETE FROM evidence WHERE expires_at <= ?", (ts,)).rowcount
                     for rid in live_revoked_evidence:
                         purged += dst_conn.execute("DELETE FROM evidence WHERE id = ?", (rid,)).rowcount
+                if "evidence_fts" in tables:
+                    for rid in live_revoked_evidence:
+                        dst_conn.execute("DELETE FROM evidence_fts WHERE id = ?", (rid,))
             if "obs_events" in tables:
                 purged += dst_conn.execute("DELETE FROM obs_events WHERE expires_at <= ?", (ts,)).rowcount
             dst_conn.commit()
