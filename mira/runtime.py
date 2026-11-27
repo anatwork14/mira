@@ -295,6 +295,132 @@ def create_live_dashboard_app(
         finally:
             st_fb.close()
 
+    def _get_event(event_id: str):
+        if not Path(tel_path).exists():
+            return None
+        t = TelemetryStore(tel_path)
+        try:
+            return t.get_event(event_id)
+        finally:
+            t.close()
+
+    def _get_trace(trace_or_flow_id: str):
+        if not Path(tel_path).exists():
+            return None
+        t = TelemetryStore(tel_path)
+        try:
+            return t.get_trace(trace_or_flow_id)
+        finally:
+            t.close()
+
+    def _list_traces(limit: int = 50):
+        if not Path(tel_path).exists():
+            return []
+        t = TelemetryStore(tel_path)
+        try:
+            return t.list_traces(limit=limit)
+        finally:
+            t.close()
+
+    def _list_logs(**kwargs):
+        if not Path(tel_path).exists():
+            return []
+        t = TelemetryStore(tel_path)
+        try:
+            return t.list_logs(**kwargs)
+        finally:
+            t.close()
+
+    def _get_temporal_graph(limit: int = 60) -> dict:
+        obs_path = os.environ.get("MIRA_OBSERVATION_GRAPH_DB", str(Path(tel_path).parent / "observation_graph.db"))
+        if not Path(obs_path).exists():
+            return {"nodes": [], "edges": [], "stats": {"events": 0, "edges": 0}}
+        import json
+        import sqlite3
+
+        conn = sqlite3.connect(obs_path)
+        conn.row_factory = sqlite3.Row
+        try:
+            ev_rows = conn.execute("SELECT * FROM obs_events ORDER BY seq DESC LIMIT ?", (limit,)).fetchall()
+            edge_rows = conn.execute("SELECT * FROM obs_edges LIMIT ?", (limit * 2,)).fetchall()
+            nodes = []
+            for r in ev_rows:
+                nodes.append({
+                    "id": r["event_id"],
+                    "flow_id": r["flow_id"],
+                    "session_id": r["session_id"],
+                    "node_type": r["node_type"],
+                    "canonical_host": r["canonical_host"],
+                    "direction": r["direction"],
+                    "decision": r["decision"],
+                    "reason_codes": json.loads(r["reason_codes_json"]),
+                    "observed_at": int(r["observed_at"]),
+                    "expires_at": int(r["expires_at"]),
+                    "classification": "observed_event",
+                })
+            edges = [
+                {
+                    "source": r["src"],
+                    "target": r["dst"],
+                    "relation": r["relation"],
+                    "session_id": r["session_id"],
+                    "expires_at": int(r["expires_at"]),
+                    "classification": "temporal_correlation",
+                }
+                for r in edge_rows
+            ]
+            return {"nodes": nodes, "edges": edges, "stats": {"events": len(nodes), "edges": len(edges)}}
+        except Exception:
+            return {"nodes": [], "edges": [], "stats": {"events": 0, "edges": 0}}
+        finally:
+            conn.close()
+
+    def _get_runtime_metrics() -> dict:
+        m = _get_metrics()
+        traces = _list_traces(200)
+        fast_lats = sorted(t["total_ms"] for t in traces if t["path_taken"] == "fast")
+        smart_lats = sorted(t["total_ms"] for t in traces if t["path_taken"] == "smart")
+        return {
+            "telemetry": m.model_dump(mode="json"),
+            "trace_count": len(traces),
+            "fast_path_count": len(fast_lats),
+            "smart_path_count": len(smart_lats),
+            "fast_path_p50_ms": round(fast_lats[len(fast_lats) // 2], 3) if fast_lats else 0.0,
+            "smart_path_p50_ms": round(smart_lats[len(smart_lats) // 2], 3) if smart_lats else 0.0,
+        }
+
+    def _get_model_metrics() -> dict:
+        m = _get_metrics()
+        kh = _get_knowledge_health()
+        return {
+            "qwen": {
+                "model_name": "Qwen/Qwen3.5-0.8B",
+                "model_variant": model_version,
+                "invocations": m.model_invocations,
+                "endpoint": llm_url,
+            },
+            "e5": {
+                "status": kh.get("e5_status", "unavailable"),
+                "backend": kh.get("embedding_backend"),
+                "model_revision": kh.get("model_revision"),
+                "dimension": 384,
+                "indexed_evidence_count": kh.get("embedded_evidence_count", 0),
+                "total_evidence_count": kh.get("active_evidence_count", 0),
+            },
+        }
+
+    def _get_retrieval_metrics() -> dict:
+        kh = _get_knowledge_health()
+        return {
+            "knowledge_revision": kh.get("knowledge_revision", 0),
+            "entity_count": kh.get("entity_count", 0),
+            "relationship_count": kh.get("relationship_count", 0),
+            "active_evidence_count": kh.get("active_evidence_count", 0),
+            "embedded_evidence_count": kh.get("embedded_evidence_count", 0),
+            "e5_status": kh.get("e5_status", "unavailable"),
+            "embedding_backend": kh.get("embedding_backend"),
+        }
+
     state = DashboardState(
         knowledge_store=KnowledgeStore(kb_path, embedder=embedder),
         knowledge_db_path=kb_path,
@@ -303,6 +429,14 @@ def create_live_dashboard_app(
         get_events=_get_events,
         get_trust_profiles=_get_trust_profiles,
         get_software_passports=list_catalog_passports,
+        get_event=_get_event,
+        get_trace=_get_trace,
+        list_traces=_list_traces,
+        list_logs=_list_logs,
+        get_temporal_graph=_get_temporal_graph,
+        get_runtime_metrics=_get_runtime_metrics,
+        get_model_metrics=_get_model_metrics,
+        get_retrieval_metrics=_get_retrieval_metrics,
         get_agents=_get_agents,
         get_tasks=_get_tasks,
         revoke_task=_revoke_task,

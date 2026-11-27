@@ -166,8 +166,10 @@ class AdaptiveSecurityRouter:
         started = time.perf_counter()
         now_ts = int(time.time()) if now is None else int(now)
         kv = self._knowledge_version()
+        spans: list[dict] = []
 
         # 0. Compute current Dynamic Trust snapshot for destination origin
+        t_trust0 = time.perf_counter()
         ev_records: list[SecurityEvidence] = list(self._trust_evidence_provider(observation.features.canonical_origin))
         trust_profile = compute_trust(
             observation.features.canonical_origin,
@@ -175,24 +177,44 @@ class AdaptiveSecurityRouter:
             now=now_ts,
             knowledge_version=kv,
         )
+        spans.append({"stage": "trust_lookup", "status": "executed", "duration_ms": round((time.perf_counter() - t_trust0) * 1000.0, 3)})
 
         # 1. Exact/version-aware cache lookup (only when no raw_text_for_scan secret override risk)
         ckey = self._cache_key(observation, kv)
         if raw_text_for_scan is None:
             cached = self._get_cached(ckey, time.monotonic())
             if cached is not None:
+                total_ms = (time.perf_counter() - started) * 1000.0
+                spans.append({"stage": "cache_lookup", "status": "executed", "duration_ms": round(total_ms, 3)})
+                if self.telemetry_store is not None and hasattr(self.telemetry_store, "record_trace"):
+                    self.telemetry_store.record_trace(
+                        trace_id=f"{observation.flow_id}:{observation.direction.value}",
+                        flow_id=observation.flow_id,
+                        canonical_host=observation.features.canonical_host,
+                        direction=observation.direction.value,
+                        path_taken="cache",
+                        decision=cached.decision.value,
+                        total_ms=total_ms,
+                        spans=spans,
+                        reason_codes=list(cached.reason_codes),
+                        evidence_ids=list(cached.evidence_ids),
+                        model_version=cached.model_version,
+                        policy_version=cached.policy_version,
+                        knowledge_version=kv,
+                    )
                 return RouteResult(
                     decision=cached,
                     path_taken="cache",
                     trust_profile=trust_profile,
                     cache_hit=True,
                     model_invoked=False,
-                    latency_ms=(time.perf_counter() - started) * 1000.0,
+                    latency_ms=total_ms,
                 )
 
         # 2. Fast Path: deterministic PolicyEngine + exact KnowledgeStore matches
         exact_ev_ids: list[str] = []
         retrieval_res: Optional[RetrievalResult] = None
+        t_ex0 = time.perf_counter()
         if self.knowledge_store is not None and observation.exact_keys:
             raw_exact = self.knowledge_store.search(
                 query="",
@@ -209,7 +231,11 @@ class AdaptiveSecurityRouter:
                     if "threat:" in " ".join(hit.get("exact_keys", [])) or "malicious" in hit.get("text", "").lower():
                         trust_profile.status = TrustStatus.OVERRIDDEN_MALICIOUS
                         trust_profile.override_active = True
+            spans.append({"stage": "exact_retrieval", "status": "executed", "duration_ms": round((time.perf_counter() - t_ex0) * 1000.0, 3)})
+        else:
+            spans.append({"stage": "exact_retrieval", "status": "skipped", "duration_ms": 0.0})
 
+        t_pol0 = time.perf_counter()
         fast_decision = self.policy_engine.evaluate(
             observation,
             raw_text_for_scan=raw_text_for_scan,
@@ -217,6 +243,7 @@ class AdaptiveSecurityRouter:
             evidence_ids=exact_ev_ids,
             knowledge_version=kv,
         )
+        spans.append({"stage": "deterministic_policy", "status": "executed", "duration_ms": round((time.perf_counter() - t_pol0) * 1000.0, 3)})
 
         # 3. Smart Path: selective Hybrid GraphRAG + Qwen SecurityClassifier
         assessment: Optional[SecurityAssessment] = None
@@ -226,6 +253,7 @@ class AdaptiveSecurityRouter:
 
         if self._should_invoke_smart_path(observation, fast_decision):
             path_taken = "smart"
+            t_ret0 = time.perf_counter()
             if self.knowledge_store is not None:
                 raw_ret = self.knowledge_store.search(
                     query=observation.features.sanitized_excerpt[:512],
@@ -237,13 +265,18 @@ class AdaptiveSecurityRouter:
                     max_nodes=self.limits.max_graph_nodes,
                 )
                 retrieval_res = RetrievalResult.model_validate(raw_ret)
+                spans.append({"stage": "hybrid_graph_retrieval", "status": "executed", "duration_ms": round((time.perf_counter() - t_ret0) * 1000.0, 3)})
             else:
                 retrieval_res = RetrievalResult(semantic_status="unavailable", version=kv)
+                spans.append({"stage": "hybrid_graph_retrieval", "status": "unavailable", "duration_ms": 0.0})
 
             if self.classifier is not None:
                 model_invoked = True
+                t_q0 = time.perf_counter()
                 assessment = self.classifier.classify(observation, retrieval_res, now=now_ts)
+                spans.append({"stage": "qwen_inference", "status": "executed", "duration_ms": round((time.perf_counter() - t_q0) * 1000.0, 3)})
                 retrieved_ids = list(dict.fromkeys(exact_ev_ids + [h.id for h in retrieval_res.hits]))
+                t_sp0 = time.perf_counter()
                 final_decision = self.policy_engine.evaluate(
                     observation,
                     raw_text_for_scan=raw_text_for_scan,
@@ -252,6 +285,7 @@ class AdaptiveSecurityRouter:
                     evidence_ids=retrieved_ids,
                     knowledge_version=kv,
                 )
+                spans.append({"stage": "smart_policy_eval", "status": "executed", "duration_ms": round((time.perf_counter() - t_sp0) * 1000.0, 3)})
                 if (
                     observation.requires_semantic_check
                     and assessment.assessment.value == "UNKNOWN"
@@ -313,6 +347,37 @@ class AdaptiveSecurityRouter:
                 model_version=final_decision.model_version,
             )
             self.telemetry_store.record_receipt(receipt)
+            if hasattr(self.telemetry_store, "record_trace"):
+                trace_id = f"{observation.flow_id}:{observation.direction.value}"
+                self.telemetry_store.record_trace(
+                    trace_id=trace_id,
+                    flow_id=observation.flow_id,
+                    canonical_host=observation.features.canonical_host,
+                    direction=observation.direction.value,
+                    path_taken=path_taken,
+                    decision=final_decision.decision.value,
+                    total_ms=latency_ms,
+                    spans=spans,
+                    reason_codes=list(final_decision.reason_codes),
+                    evidence_ids=list(final_decision.evidence_ids),
+                    model_version=final_decision.model_version,
+                    policy_version=final_decision.policy_version,
+                    knowledge_version=kv,
+                )
+                self.telemetry_store.record_log(
+                    log_id=f"log-{trace_id}",
+                    level="WARN" if final_decision.decision in (Decision.DENY, Decision.WARN) else "INFO",
+                    service="router",
+                    correlation_id=observation.flow_id,
+                    message=f"{observation.direction.value} {observation.features.http_method} {observation.features.canonical_host} -> {final_decision.decision.value} ({path_taken})",
+                    fields={
+                        "path": path_taken,
+                        "decision": final_decision.decision.value,
+                        "reason_codes": final_decision.reason_codes,
+                        "model_invoked": model_invoked,
+                        "latency_ms": round(latency_ms, 2),
+                    },
+                )
 
         return RouteResult(
             decision=final_decision,

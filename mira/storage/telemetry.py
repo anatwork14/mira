@@ -137,6 +137,39 @@ class TelemetryStore:
                     payload_json TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_metrics_ts ON resource_metrics(timestamp);
+
+                CREATE TABLE IF NOT EXISTS request_traces (
+                    trace_id TEXT PRIMARY KEY,
+                    flow_id TEXT NOT NULL,
+                    timestamp TEXT NOT NULL,
+                    canonical_host TEXT NOT NULL,
+                    direction TEXT NOT NULL,
+                    path_taken TEXT NOT NULL,
+                    decision TEXT NOT NULL,
+                    total_ms REAL NOT NULL,
+                    spans_json TEXT NOT NULL,
+                    reason_codes_json TEXT NOT NULL,
+                    evidence_ids_json TEXT NOT NULL,
+                    model_version TEXT NOT NULL,
+                    policy_version TEXT NOT NULL,
+                    knowledge_version INTEGER NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_traces_flow ON request_traces(flow_id);
+                CREATE INDEX IF NOT EXISTS idx_traces_ts ON request_traces(timestamp);
+
+                CREATE TABLE IF NOT EXISTS structured_logs (
+                    log_id TEXT PRIMARY KEY,
+                    timestamp TEXT NOT NULL,
+                    level TEXT NOT NULL,
+                    service TEXT NOT NULL,
+                    correlation_id TEXT NOT NULL,
+                    event_id TEXT,
+                    message TEXT NOT NULL,
+                    fields_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_logs_ts ON structured_logs(timestamp);
+                CREATE INDEX IF NOT EXISTS idx_logs_corr ON structured_logs(correlation_id);
+                CREATE INDEX IF NOT EXISTS idx_logs_svc ON structured_logs(service, level);
                 """
             )
             self._conn.commit()
@@ -341,6 +374,232 @@ class TelemetryStore:
             p50_latency_ms=p50,
             p95_latency_ms=p95,
         )
+
+    def get_event(self, event_id: str) -> Optional[SecurityEvent]:
+        """Return a single sanitized SecurityEvent by event_id."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM security_events WHERE event_id = ?", (event_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        from mira.contracts import SecurityEvent
+
+        return SecurityEvent(
+            event_id=row["event_id"],
+            flow_id=row["flow_id"],
+            timestamp=datetime.fromisoformat(row["timestamp"]),
+            canonical_host=row["canonical_host"],
+            http_method=row["http_method"],
+            content_type=row["content_type"],
+            status_code=row["status_code"],
+            request_decision=Decision(row["request_decision"]) if row["request_decision"] else None,
+            response_decision=Decision(row["response_decision"]) if row["response_decision"] else None,
+            execution_outcome=ExecutionOutcome(row["execution_outcome"]),
+            inspection_coverage=InspectionStatus(row["inspection_coverage"]),
+            categories=[SecurityCategory(c) for c in json.loads(row["categories_json"])],
+            reason_codes=json.loads(row["reason_codes_json"]),
+            matched_rule_ids=json.loads(row["matched_rule_ids_json"]),
+            evidence_ids=json.loads(row["evidence_ids_json"]),
+            model_invoked=bool(row["model_invoked"]),
+            model_version=row["model_version"],
+            cache_hit=bool(row["cache_hit"]),
+            latency_ms=float(row["latency_ms"]),
+            safe_resolution=row["safe_resolution"],
+        )
+
+    def record_trace(
+        self,
+        *,
+        trace_id: str,
+        flow_id: str,
+        canonical_host: str,
+        direction: str,
+        path_taken: str,
+        decision: str,
+        total_ms: float,
+        spans: list[dict[str, Any]],
+        reason_codes: list[str],
+        evidence_ids: list[str],
+        model_version: str,
+        policy_version: str,
+        knowledge_version: int,
+    ) -> None:
+        """Persist bounded monotonic stage trace (privacy-validated)."""
+        payload = {
+            "trace_id": trace_id,
+            "flow_id": flow_id,
+            "canonical_host": canonical_host,
+            "spans": spans,
+            "reason_codes": reason_codes,
+            "evidence_ids": evidence_ids,
+        }
+        _validate_privacy_safe(payload)
+        ts = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO request_traces (
+                    trace_id, flow_id, timestamp, canonical_host, direction,
+                    path_taken, decision, total_ms, spans_json,
+                    reason_codes_json, evidence_ids_json, model_version,
+                    policy_version, knowledge_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    trace_id,
+                    flow_id,
+                    ts,
+                    canonical_host,
+                    direction,
+                    path_taken,
+                    decision,
+                    float(total_ms),
+                    json.dumps(spans),
+                    json.dumps(reason_codes),
+                    json.dumps(evidence_ids),
+                    model_version,
+                    policy_version,
+                    int(knowledge_version),
+                ),
+            )
+            self._conn.execute(
+                "DELETE FROM request_traces WHERE trace_id NOT IN (SELECT trace_id FROM request_traces ORDER BY timestamp DESC LIMIT 500)"
+            )
+            self._conn.commit()
+
+    def get_trace(self, trace_or_flow_id: str) -> Optional[dict[str, Any]]:
+        """Lookup a request trace by trace_id or flow_id."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM request_traces WHERE trace_id = ? OR flow_id = ? ORDER BY timestamp DESC LIMIT 1",
+                (trace_or_flow_id, trace_or_flow_id),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "trace_id": row["trace_id"],
+            "flow_id": row["flow_id"],
+            "timestamp": row["timestamp"],
+            "canonical_host": row["canonical_host"],
+            "direction": row["direction"],
+            "path_taken": row["path_taken"],
+            "decision": row["decision"],
+            "total_ms": float(row["total_ms"]),
+            "spans": json.loads(row["spans_json"]),
+            "reason_codes": json.loads(row["reason_codes_json"]),
+            "evidence_ids": json.loads(row["evidence_ids_json"]),
+            "model_version": row["model_version"],
+            "policy_version": row["policy_version"],
+            "knowledge_version": int(row["knowledge_version"]),
+        }
+
+    def list_traces(self, limit: int = 50) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM request_traces ORDER BY timestamp DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [
+            {
+                "trace_id": r["trace_id"],
+                "flow_id": r["flow_id"],
+                "timestamp": r["timestamp"],
+                "canonical_host": r["canonical_host"],
+                "direction": r["direction"],
+                "path_taken": r["path_taken"],
+                "decision": r["decision"],
+                "total_ms": float(r["total_ms"]),
+                "spans": json.loads(r["spans_json"]),
+                "reason_codes": json.loads(r["reason_codes_json"]),
+                "evidence_ids": json.loads(r["evidence_ids_json"]),
+                "model_version": r["model_version"],
+                "policy_version": r["policy_version"],
+                "knowledge_version": int(r["knowledge_version"]),
+            }
+            for r in rows
+        ]
+
+    def record_log(
+        self,
+        *,
+        log_id: str,
+        level: str,
+        service: str,
+        correlation_id: str,
+        message: str,
+        event_id: Optional[str] = None,
+        fields: Optional[dict[str, Any]] = None,
+    ) -> None:
+        """Persist allowlisted structured log entry (privacy-validated)."""
+        safe_fields = fields or {}
+        _validate_privacy_safe({"message": message, "fields": safe_fields, "correlation_id": correlation_id})
+        ts = datetime.now(timezone.utc).isoformat()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO structured_logs (
+                    log_id, timestamp, level, service, correlation_id, event_id, message, fields_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    log_id,
+                    ts,
+                    level.upper(),
+                    service,
+                    correlation_id,
+                    event_id,
+                    message[:512],
+                    json.dumps(safe_fields),
+                ),
+            )
+            self._conn.execute(
+                "DELETE FROM structured_logs WHERE log_id NOT IN (SELECT log_id FROM structured_logs ORDER BY timestamp DESC LIMIT 2000)"
+            )
+            self._conn.commit()
+
+    def list_logs(
+        self,
+        *,
+        service: Optional[str] = None,
+        level: Optional[str] = None,
+        correlation_id: Optional[str] = None,
+        q: Optional[str] = None,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        args: list[Any] = []
+        if service:
+            clauses.append("service = ?")
+            args.append(service)
+        if level:
+            clauses.append("level = ?")
+            args.append(level.upper())
+        if correlation_id:
+            clauses.append("correlation_id = ?")
+            args.append(correlation_id)
+        if q:
+            clauses.append("(message LIKE ? OR fields_json LIKE ? OR correlation_id LIKE ?)")
+            like = f"%{q}%"
+            args.extend([like, like, like])
+        where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT * FROM structured_logs {where} ORDER BY timestamp DESC LIMIT ?",
+                (*args, limit),
+            ).fetchall()
+        return [
+            {
+                "log_id": r["log_id"],
+                "timestamp": r["timestamp"],
+                "level": r["level"],
+                "service": r["service"],
+                "correlation_id": r["correlation_id"],
+                "event_id": r["event_id"],
+                "message": r["message"],
+                "fields": json.loads(r["fields_json"]),
+            }
+            for r in rows
+        ]
 
     def prune_older_than(self, max_age_seconds: int) -> int:
         """Delete telemetry rows older than max_age_seconds. Returns total rows removed."""
