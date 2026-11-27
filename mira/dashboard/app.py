@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Optional
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
@@ -46,12 +46,33 @@ class TaskRevokeRequest(BaseModel):
     reason: str = "admin_revoked"
 
 
+class FeedbackSubmitRequest(BaseModel):
+    feedback_type: str
+    target_scope: str
+    reason: str
+    entity_id: str = ""
+    submitted_by: str = "operator"
+
+
+class FeedbackReviewRequest(BaseModel):
+    reviewer: str
+    decision: str
+    review_reason: str = ""
+
+
+class PackRevokeRequest(BaseModel):
+    pack_id: str
+    version: Optional[str] = None
+    reason: str = "admin_revoked"
+
+
 @dataclass
 class DashboardState:
     """Mutable container wiring MIRA runtime components into the dashboard."""
 
     knowledge_store: Optional[KnowledgeStore] = None
     knowledge_db_path: Optional[str] = None
+    admin_token: Optional[str] = None
     get_metrics: Callable[[], ResourceMetrics] = ResourceMetrics
     get_events: Callable[[int], list[SecurityEvent]] = lambda limit=100: []
     get_trust_profiles: Callable[[], list[TrustProfile]] = lambda: []
@@ -59,6 +80,14 @@ class DashboardState:
     get_agents: Callable[[], list[dict[str, Any]]] = lambda: []
     get_tasks: Callable[[], list[dict[str, Any]]] = lambda: []
     revoke_task: Optional[Callable[[str, str], dict[str, Any]]] = None
+    get_knowledge_sources: Callable[[], list[dict[str, Any]]] = lambda: []
+    get_knowledge_packs: Callable[[], list[dict[str, Any]]] = lambda: []
+    revoke_pack: Optional[Callable[[str, Optional[str], str], dict[str, Any]]] = None
+    get_exposures: Callable[[], list[dict[str, Any]]] = lambda: []
+    get_knowledge_health: Callable[[], dict[str, Any]] = lambda: {}
+    get_feedback: Callable[[], list[dict[str, Any]]] = lambda: []
+    submit_feedback: Optional[Callable[[dict[str, Any]], dict[str, Any]]] = None
+    review_feedback: Optional[Callable[[str, dict[str, Any]], dict[str, Any]]] = None
     inbox: SecurityInbox = field(default_factory=SecurityInbox)
     simulator: PolicySimulator = field(default_factory=PolicySimulator)
     get_settings: Callable[[], dict[str, Any]] = lambda: {
@@ -222,13 +251,72 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
     def list_tasks():
         return {"tasks": st.get_tasks()}
 
+    def _require_admin(x_mira_admin_token: Optional[str]) -> None:
+        if st.admin_token and x_mira_admin_token != st.admin_token:
+            raise HTTPException(status_code=401, detail="Unauthorized management operation")
+
     @app.post("/api/tasks/{task_id}/revoke")
-    def revoke_agent_task(task_id: str, req: TaskRevokeRequest):
+    def revoke_agent_task(
+        task_id: str,
+        req: TaskRevokeRequest,
+        x_mira_admin_token: Optional[str] = Header(default=None),
+    ):
+        _require_admin(x_mira_admin_token)
         if st.revoke_task is None:
             raise HTTPException(status_code=503, detail="Task lifecycle manager unavailable")
         result = st.revoke_task(task_id, req.reason)
         if not result.get("found", True):
             raise HTTPException(status_code=404, detail=f"Task not found: {task_id}")
         return result
+
+    @app.get("/api/knowledge/sources")
+    def list_knowledge_sources():
+        return {"sources": st.get_knowledge_sources()}
+
+    @app.get("/api/knowledge/packs")
+    def list_knowledge_packs():
+        return {"packs": st.get_knowledge_packs()}
+
+    @app.post("/api/knowledge/packs/revoke")
+    def revoke_knowledge_pack(
+        req: PackRevokeRequest,
+        x_mira_admin_token: Optional[str] = Header(default=None),
+    ):
+        _require_admin(x_mira_admin_token)
+        if st.revoke_pack is None:
+            raise HTTPException(status_code=503, detail="Pack manager unavailable")
+        return st.revoke_pack(req.pack_id, req.version, req.reason)
+
+    @app.get("/api/knowledge/exposures")
+    def list_exposures():
+        return {"exposures": st.get_exposures()}
+
+    @app.get("/api/knowledge/health")
+    def knowledge_health():
+        return st.get_knowledge_health()
+
+    @app.get("/api/feedback")
+    def list_feedback():
+        return {"feedback": st.get_feedback()}
+
+    @app.post("/api/feedback")
+    def submit_feedback_item(req: FeedbackSubmitRequest):
+        if st.submit_feedback is None:
+            raise HTTPException(status_code=503, detail="Feedback store unavailable")
+        return st.submit_feedback(req.model_dump())
+
+    @app.post("/api/feedback/{feedback_id}/review")
+    def review_feedback_item(
+        feedback_id: str,
+        req: FeedbackReviewRequest,
+        x_mira_admin_token: Optional[str] = Header(default=None),
+    ):
+        _require_admin(x_mira_admin_token)
+        if st.review_feedback is None:
+            raise HTTPException(status_code=503, detail="Feedback store unavailable")
+        res = st.review_feedback(feedback_id, req.model_dump())
+        if not res.get("found", True):
+            raise HTTPException(status_code=404, detail=f"Feedback not found: {feedback_id}")
+        return res
 
     return app

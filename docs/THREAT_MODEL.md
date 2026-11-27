@@ -29,3 +29,17 @@
 - Shared HMAC secrets in local/lab deployments must be provisioned out-of-band via environment/secret files and rotated if compromised.
 - Local SQLite budget atomicity assumes a single-host MIRA proxy/control plane (matching the local-first architecture).
 - Qwen3.5-0.8B `IntentAssessment` is bounded-context advisory signal; deterministic policy rules remain the final authority.
+
+---
+
+## 4. Phase 8 Threat Matrix — Knowledge Ecosystem & Supply Chain (K00 / K05)
+
+| Threat ID | Threat | Attack Vector | Mitigation |
+|---|---|---|---|
+| T-K01 | Malicious / Forged Knowledge Pack | Tampered pack, forged publisher, or unsigned claims | Ed25519 signature verification (`cryptography`), explicit trusted publisher registry, SHA-256 `checksums.json` validation |
+| T-K02 | Archive / Path Attacks | `../` path traversal, symlinks, zip/decompression bombs, oversized packs, executable payloads | Safe bounded archive/directory loader rejecting traversal, executables, and size/ratio limits |
+| T-K03 | Rollback & Stale Evidence | Re-activating revoked or expired pack/evidence versions | Monotonic pack version/revocation tracking; expired/revoked evidence excluded from active retrieval |
+| T-K04 | Knowledge Poisoning & Prompt Injection | Adversarial instructions embedded in feed/pack text passed to Qwen | Retrieved knowledge treated as untrusted data; poisoning/conflict quarantine queue; graph relationships cannot grant permissions |
+| T-K05 | Private Knowledge Leakage | Private org pack or feedback leaking into public exports or shared entities | Strict `PackVisibility` (`public`/`private`/`local-only`) isolation; public STIX/JSONL exports filter out private/local-only records |
+| T-K06 | Unauthorized Management Mutations | Unauthenticated revocation or feedback approval | `X-MIRA-Admin-Token` check on `/api/tasks/{id}/revoke`, `/api/knowledge/packs/revoke`, and `/api/feedback/{id}/review` |
+

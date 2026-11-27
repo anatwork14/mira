@@ -50,6 +50,7 @@
       <button data-tab="simulator">Policy Simulator</button>
       <button data-tab="events">Security Events</button>
       <button data-tab="knowledge">Knowledge Intelligence</button>
+      <button data-tab="km">Knowledge Management</button>
       <button data-tab="settings">Settings &amp; Health</button>
     </nav>
   </header>
@@ -67,6 +68,7 @@
       <div id="sim-results"><div class="empty">Run shadow simulation over retained metadata (active enforcement unchanged).</div></div>
     </section>
     <section id="tab-events" class="hidden"></section>
+    <section id="tab-km" class="hidden"></section>
     <section id="tab-knowledge" class="hidden">
       <div class="row">
         <input id="k-query" placeholder="Unified search (domains, software, versions, CVEs, policies)" style="flex:1;min-width:220px;" />
@@ -86,7 +88,7 @@
     <section id="tab-settings" class="hidden"></section>
   </main>
   <script>
-    const tabs = ["overview", "trust", "software", "agents", "inbox", "simulator", "events", "knowledge", "settings"];
+    const tabs = ["overview", "trust", "software", "agents", "inbox", "simulator", "events", "knowledge", "km", "settings"];
     document.getElementById("nav").addEventListener("click", (e) => {
       if (e.target.tagName !== "BUTTON") return;
       const t = e.target.dataset.tab;
@@ -127,6 +129,22 @@
           ? `<h3 style="margin-top:16px;">Task Manifests &amp; Budgets</h3><table><thead><tr><th>Task ID</th><th>Agent</th><th>State</th><th>Max Data</th><th>Objective</th><th>Action</th></tr></thead><tbody>${tRes.tasks.map(tk => `<tr><td>${tk.task_id}</td><td>${tk.agent_id}</td><td><span class="badge ${tk.state === 'ACTIVE' ? 'ALLOW' : 'WARN'}">${tk.state}</span></td><td>${tk.max_data_class || "INTERNAL"}</td><td>${tk.objective_summary || "—"}</td><td>${tk.state === 'ACTIVE' ? `<button onclick="revokeTask('${tk.task_id}')">Revoke</button>` : "—"}</td></tr>`).join("")}</tbody></table>`
           : `<div class="empty" style="margin-top:12px;">No agent tasks recorded yet.</div>`;
         el.innerHTML = agentsHtml + tasksHtml;
+      } else if (t === "km") {
+        const [sRes, pRes, eRes, hRes, fRes] = await Promise.all([
+          fetch("/api/knowledge/sources").then(r => r.json()),
+          fetch("/api/knowledge/packs").then(r => r.json()),
+          fetch("/api/knowledge/exposures").then(r => r.json()),
+          fetch("/api/knowledge/health").then(r => r.json()),
+          fetch("/api/feedback").then(r => r.json()),
+        ]);
+        const el = document.getElementById("tab-km");
+        el.innerHTML = `<div class="grid">
+          <div class="card"><div class="label">Sources</div><div class="val">${sRes.sources.length}</div></div>
+          <div class="card"><div class="label">Installed Packs</div><div class="val">${pRes.packs.length}</div></div>
+          <div class="card"><div class="label">Exposures</div><div class="val">${eRes.exposures.length}</div></div>
+          <div class="card"><div class="label">Knowledge Revision</div><div class="val">${hRes.knowledge_revision ?? 0}</div></div>
+          <div class="card"><div class="label">Feedback Items</div><div class="val">${fRes.feedback.length}</div></div>
+        </div>`;
       } else if (t === "inbox") {
         const res = await fetch("/api/inbox").then(r => r.json());
         const el = document.getElementById("tab-inbox");
