@@ -9,9 +9,10 @@ from dataclasses import dataclass
 import re
 
 from mira.knowledge.bootstrap import SOFTWARE
+from mira.knowledge.catalog_expanded import EXPANDED_SOFTWARE, EXPANDED_GUIDANCE
 from mira.retrieval import Evidence, KnowledgeStore
 
-EDITION = 'phase9-reviewed-v1'
+EDITION = 'phase10-reviewed-v1'
 
 # Authored identity metadata; inclusion means catalogued, never approved/safe.
 _ADDITIONS = (
@@ -80,15 +81,16 @@ class ReviewedSoftwareCatalog:
             raise ValueError('explicit catalog validity interval required')
         self.observed_at, self.expires_at = observed_at, expires_at
         categories = {'python': 'runtimes', 'nodejs': 'runtimes', 'git': 'dev-tools',
-                      'vscode': 'dev-tools', 'firefox': 'browsers', 'chrome': 'browsers', 'ollama': 'ai-apps-apis'}
+                      'vscode': 'ides', 'firefox': 'browsers', 'chrome': 'browsers', 'ollama': 'ai-apps'}
         self._facts = {}
         self._edges = []
         for slug, name, publisher, category, url in SOFTWARE:
             self._add(slug, name, publisher, categories[slug], url)
-        for slug, name, publisher, category in _ADDITIONS:
+        for slug, name, publisher, category in (*_ADDITIONS, *EXPANDED_SOFTWARE):
+            category = 'ides' if slug == 'intellij' else 'ai-apis' if slug == 'openai-api' else 'ai-apps' if category == 'ai-apps-apis' else category
             self._add(slug, name, publisher, category, None)
         self._guidance = {f'{topic}:{lang}': Guidance(f'{topic}:{lang}', topic, lang, text)
-                          for topic, en, vi in _GUIDANCE for lang, text in [('en', en), ('vi', vi)]}
+                          for topic, en, vi in (*_GUIDANCE, *EXPANDED_GUIDANCE) for lang, text in [('en', en), ('vi', vi)]}
         self._index = KnowledgeStore(embedder=embedder)
         for item in self._guidance.values():
             self._index.ingest(Evidence(item.id, '*', item.text, item.source, observed_at, expires_at))
