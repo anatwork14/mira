@@ -57,6 +57,17 @@ from mira.contracts import (
     PackVisibility,
     SecurityFeedback,
     TrustChangeEvent,
+    ApprovalState,
+    DepartmentSpec,
+    EnrollmentStatus,
+    EnterpriseRole,
+    HierarchicalPolicyRecord,
+    ManagedEndpoint,
+    OrganizationSpec,
+    PolicyScopeLevel,
+    SignedPolicyBundle,
+    SoftwareApprovalRequest,
+    VerifiableSecurityReceipt,
 )
 
 
@@ -281,6 +292,19 @@ class ContractTests(unittest.TestCase):
             updated_at=102,
         )
         for model in (ks, kpm, plr, ef, tce, sf):
+            reloaded = type(model).model_validate_json(model.model_dump_json())
+            self.assertEqual(reloaded, model)
+
+    def test_phase9_enterprise_contracts_roundtrip(self):
+        org = OrganizationSpec(org_id="org-acme", tenant_id="tenant-acme", display_name="Acme Corp", created_at=100)
+        dept = DepartmentSpec(dept_id="eng", org_id="org-acme", tenant_id="tenant-acme", name="Engineering", allowed_software=["sw:demo-cli"])
+        ep = ManagedEndpoint(device_id="dev-1", org_id="org-acme", tenant_id="tenant-acme", dept_id="eng", enrollment_status=EnrollmentStatus.ACTIVE, last_heartbeat_at=105)
+        pol = HierarchicalPolicyRecord(policy_id="pol-1", org_id="org-acme", tenant_id="tenant-acme", scope_level=PolicyScopeLevel.ORGANIZATION, denylisted_hosts=["bad.local"], state="ACTIVE", approved_by="sec-admin")
+        bnd = SignedPolicyBundle(bundle_id="bnd-1", org_id="org-acme", tenant_id="tenant-acme", issuer_id="mira-ca", key_id="k1", policy_version=1, created_at=100, expires_at=1000, content_digest_sha256="abc", policies=[pol])
+        sar = SoftwareApprovalRequest(approval_id="apr-1", org_id="org-acme", tenant_id="tenant-acme", dept_id="eng", software_id="sw:demo-cli", requested_version="1.2.4", state=ApprovalState.APPROVED, approved_by="sec-admin")
+        vsr = VerifiableSecurityReceipt(receipt_id="vsr-1", org_id="org-acme", tenant_id="tenant-acme", device_pseudonym="dev-hash-1", timestamp=110, action_category="http_request", destination_scope="target.local", policy_version="1", decision=Decision.ALLOW, execution_outcome=ExecutionOutcome.FORWARDED)
+        assert EnterpriseRole.SECURITY_ADMIN.value == "SECURITY_ADMIN"
+        for model in (org, dept, ep, pol, bnd, sar, vsr):
             reloaded = type(model).model_validate_json(model.model_dump_json())
             self.assertEqual(reloaded, model)
 

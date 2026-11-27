@@ -952,5 +952,201 @@ class SecurityFeedback(BaseModel):
     updated_at: int = 0
 
 
+# ---------------------------------------------------------------------------
+# Phase 9: Enterprise Trust Intelligence Infrastructure Contracts (E02-E11)
+# ---------------------------------------------------------------------------
+
+
+class EnterpriseRole(str, Enum):
+    """Role-based access control roles for enterprise governance (E03)."""
+
+    ORG_ADMIN = "ORG_ADMIN"
+    SECURITY_ADMIN = "SECURITY_ADMIN"
+    SECURITY_REVIEWER = "SECURITY_REVIEWER"
+    IT_HELPDESK = "IT_HELPDESK"
+    DEPT_ADMIN = "DEPT_ADMIN"
+    STANDARD_USER = "STANDARD_USER"
+    AUDITOR = "AUDITOR"
+    MANAGED_DEVICE = "MANAGED_DEVICE"
+    MANAGED_AGENT = "MANAGED_AGENT"
+
+
+class PolicyScopeLevel(str, Enum):
+    """Hierarchical policy scope ordering (E04). Lower scopes cannot weaken higher floors."""
+
+    GLOBAL_FLOOR = "GLOBAL_FLOOR"
+    ORGANIZATION = "ORGANIZATION"
+    DEPARTMENT = "DEPARTMENT"
+    DEVICE = "DEVICE"
+    USER = "USER"
+    AGENT = "AGENT"
+    TASK = "TASK"
+
+
+class EnrollmentStatus(str, Enum):
+    """Managed endpoint enrollment lifecycle state (E05)."""
+
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+    SUSPENDED = "SUSPENDED"
+    REVOKED = "REVOKED"
+
+
+class ApprovalState(str, Enum):
+    """Software governance approval workflow state (E07)."""
+
+    REQUESTED = "REQUESTED"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+    REVOKED = "REVOKED"
+
+
+class OrganizationSpec(BaseModel):
+    """Isolated enterprise organization and tenant boundary (E02)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    org_id: str
+    tenant_id: str
+    display_name: str
+    created_at: int = 0
+    status: Literal["ACTIVE", "SUSPENDED", "REVOKED"] = "ACTIVE"
+
+
+class DepartmentSpec(BaseModel):
+    """Enterprise department within an isolated organization/tenant (E02)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dept_id: str
+    org_id: str
+    tenant_id: str
+    name: str
+    allowed_software: list[str] = Field(default_factory=list)
+
+
+class ManagedEndpoint(BaseModel):
+    """Enrolled enterprise endpoint metadata (E05). Never stores raw credentials."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    device_id: str
+    org_id: str
+    tenant_id: str
+    dept_id: str = "general"
+    enrollment_status: EnrollmentStatus = EnrollmentStatus.PENDING
+    credential_key_id: str = ""
+    runtime_version: str = "0.1.0"
+    deployment_profile: str = "personal_explicit"
+    policy_version: str = "0.0.0"
+    knowledge_revision: int = 0
+    last_heartbeat_at: int = 0
+    inspection_coverage: InspectionStatus = InspectionStatus.NOT_INSPECTED
+    health_status: str = "unknown"
+
+
+class HierarchicalPolicyRecord(BaseModel):
+    """Versioned hierarchical policy record (E04)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    policy_id: str
+    org_id: str
+    tenant_id: str
+    scope_level: PolicyScopeLevel
+    scope_target: str = "*"
+    version: int = 1
+    denylisted_hosts: list[str] = Field(default_factory=list)
+    allowlisted_hosts: list[str] = Field(default_factory=list)
+    enforce_allowlist: bool = False
+    blocked_software: list[str] = Field(default_factory=list)
+    approved_software: list[str] = Field(default_factory=list)
+    state: Literal["DRAFT", "REVIEWED", "ACTIVE", "REVOKED"] = "DRAFT"
+    created_by: str = "system"
+    approved_by: Optional[str] = None
+    created_at: int = 0
+    expires_at: Optional[int] = None
+
+
+class SignedPolicyBundle(BaseModel):
+    """Ed25519-signed policy bundle for endpoint distribution (E09)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    bundle_id: str
+    org_id: str
+    tenant_id: str
+    issuer_id: str
+    key_id: str
+    policy_version: int
+    scope_level: PolicyScopeLevel = PolicyScopeLevel.ORGANIZATION
+    min_compat_version: str = "0.1.0"
+    created_at: int
+    expires_at: int
+    content_digest_sha256: str
+    policies: list[HierarchicalPolicyRecord] = Field(default_factory=list)
+    signature_alg: str = "Ed25519"
+    signature: str = ""
+    revoked: bool = False
+
+
+class SoftwareApprovalRequest(BaseModel):
+    """Auditable software governance & approval record (E07). Qwen cannot approve."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    approval_id: str
+    org_id: str
+    tenant_id: str
+    dept_id: str
+    target_os: str = "macos"
+    software_id: str
+    requested_version: str = "UNKNOWN"
+    publisher: str = "UNKNOWN"
+    official_source: bool = False
+    artifact_integrity: str = "UNKNOWN"
+    vulnerability_status: str = "UNKNOWN"
+    ai_advisory_summary: str = ""
+    state: ApprovalState = ApprovalState.REQUESTED
+    approved_by: Optional[str] = None
+    exception_expires_at: Optional[int] = None
+    reason: str = ""
+    created_at: int = 0
+    updated_at: int = 0
+
+
+class VerifiableSecurityReceipt(BaseModel):
+    """Signed, hash-linked security receipt (E10). Never stores credentials or raw payloads."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    receipt_id: str
+    org_id: str
+    tenant_id: str
+    device_pseudonym: str
+    agent_id: str = ""
+    task_id: str = ""
+    timestamp: int
+    action_category: str
+    destination_scope: str
+    policy_version: str
+    knowledge_revision: int = 0
+    model_version: str = "none"
+    prompt_version: str = "none"
+    decision: Decision
+    reason_codes: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+    execution_outcome: ExecutionOutcome = ExecutionOutcome.ERROR_FAIL_CLOSED
+    inspection_coverage: InspectionStatus = InspectionStatus.METADATA_ONLY
+    prev_receipt_hash: str = ""
+    receipt_hash: str = ""
+    key_id: str = ""
+    signature_alg: str = "Ed25519"
+    signature: str = ""
+
+
+
 
 
