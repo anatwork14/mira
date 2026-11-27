@@ -35,6 +35,11 @@ def create_live_dashboard_app(
     kb_path = knowledge_db_path or os.environ.get("MIRA_KNOWLEDGE_DB", "/var/lib/mira/knowledge.db")
     auth_db_path = os.environ.get("MIRA_AGENT_AUTH_DB", str(Path(tel_path).parent / "agent_auth.db"))
     manifest_db_path = os.environ.get("MIRA_TASK_MANIFEST_DB", str(Path(tel_path).parent / "task_manifest.db"))
+    feedback_db_path = os.environ.get("MIRA_FEEDBACK_DB", str(Path(tel_path).parent / "feedback.db"))
+    sources_db_path = os.environ.get("MIRA_SOURCES_DB", str(Path(tel_path).parent / "sources.db"))
+    packs_state_path = os.environ.get("MIRA_PACKS_STATE", str(Path(tel_path).parent / "packs_state.json"))
+    exposures_path = os.environ.get("MIRA_EXPOSURES_PATH", str(Path(tel_path).parent / "exposures.json"))
+    admin_token = os.environ.get("MIRA_ADMIN_TOKEN") or None
     manifest_secret = os.environ.get("MIRA_MANIFEST_SECRET", "mira-lab-manifest-secret")
     llm_url = llm_endpoint or os.environ.get("MIRA_LLM_ENDPOINT", "http://127.0.0.1:8080")
 
@@ -158,14 +163,138 @@ def create_live_dashboard_app(
         finally:
             mgr.close()
 
+    def _get_knowledge_sources() -> list[dict]:
+        from mira.knowledge.sources import KnowledgeSourceRegistry
+
+        reg = KnowledgeSourceRegistry(sources_db_path)
+        try:
+            return [s.model_dump(mode="json") for s in reg.list()]
+        except Exception:
+            return []
+        finally:
+            reg.close()
+
+    def _get_knowledge_packs() -> list[dict]:
+        import json
+
+        p = Path(packs_state_path)
+        if not p.exists():
+            return []
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            return []
+
+    def _revoke_pack(pack_id: str, version: Optional[str], reason: str) -> dict:
+        import json
+
+        p = Path(packs_state_path)
+        packs = _get_knowledge_packs()
+        updated = False
+        for item in packs:
+            if item.get("pack_id") == pack_id and (version is None or item.get("version") == version):
+                item["status"] = "REVOKED"
+                item["revoked_reason"] = reason
+                updated = True
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(packs, indent=2), encoding="utf-8")
+        return {"pack_id": pack_id, "version": version, "status": "REVOKED" if updated else "NOT_FOUND", "reason": reason}
+
+    def _get_exposures() -> list[dict]:
+        import json
+
+        p = Path(exposures_path)
+        if not p.exists():
+            return []
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            return []
+
+    def _get_knowledge_health() -> dict:
+        if not Path(kb_path).exists():
+            return {"knowledge_revision": 0}
+        store = KnowledgeStore(kb_path)
+        try:
+            rev_row = store.db.execute("SELECT version FROM revision WHERE id=1").fetchone()
+            ent_cnt = store.db.execute("SELECT COUNT(*) FROM entities").fetchone()[0]
+            rel_cnt = store.db.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
+            ev_cnt = store.db.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
+            return {
+                "knowledge_revision": rev_row[0] if rev_row else 0,
+                "entity_count": ent_cnt,
+                "relationship_count": rel_cnt,
+                "active_evidence_count": ev_cnt,
+                "database_size_bytes": Path(kb_path).stat().st_size,
+            }
+        except Exception:
+            return {"knowledge_revision": 0}
+        finally:
+            store.close()
+
+    def _get_feedback() -> list[dict]:
+        from mira.knowledge.feedback import SecurityFeedbackStore
+
+        if not Path(feedback_db_path).exists():
+            return []
+        st_fb = SecurityFeedbackStore(feedback_db_path)
+        try:
+            return [f.model_dump(mode="json") for f in st_fb.list_feedback()]
+        finally:
+            st_fb.close()
+
+    def _submit_feedback(data: dict) -> dict:
+        from mira.contracts import FeedbackType
+        from mira.knowledge.feedback import SecurityFeedbackStore
+
+        st_fb = SecurityFeedbackStore(feedback_db_path)
+        try:
+            fb = st_fb.submit(
+                feedback_type=FeedbackType(data["feedback_type"]),
+                target_scope=data["target_scope"],
+                reason=data["reason"],
+                entity_id=data.get("entity_id", ""),
+                submitted_by=data.get("submitted_by", "operator"),
+            )
+            return fb.model_dump(mode="json")
+        finally:
+            st_fb.close()
+
+    def _review_feedback(feedback_id: str, data: dict) -> dict:
+        from mira.contracts import FeedbackState
+        from mira.knowledge.feedback import SecurityFeedbackStore
+
+        st_fb = SecurityFeedbackStore(feedback_db_path)
+        try:
+            fb = st_fb.review(
+                feedback_id,
+                reviewer=data["reviewer"],
+                decision=FeedbackState(data["decision"]),
+                review_reason=data.get("review_reason", ""),
+            )
+            if fb is None:
+                return {"found": False, "feedback_id": feedback_id}
+            return {"found": True, **fb.model_dump(mode="json")}
+        finally:
+            st_fb.close()
+
     state = DashboardState(
         knowledge_db_path=kb_path,
+        admin_token=admin_token,
         get_metrics=_get_metrics,
         get_events=_get_events,
         get_trust_profiles=_get_trust_profiles,
         get_agents=_get_agents,
         get_tasks=_get_tasks,
         revoke_task=_revoke_task,
+        get_knowledge_sources=_get_knowledge_sources,
+        get_knowledge_packs=_get_knowledge_packs,
+        revoke_pack=_revoke_pack,
+        get_exposures=_get_exposures,
+        get_knowledge_health=_get_knowledge_health,
+        get_feedback=_get_feedback,
+        submit_feedback=_submit_feedback,
+        review_feedback=_review_feedback,
         get_settings=_get_settings,
     )
     return create_app(state)
