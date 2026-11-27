@@ -236,9 +236,9 @@ class EnterpriseAuthRBAC:
             if session.session_id in self._revoked_sessions or session.principal_id in self._revoked_principals:
                 self._record_audit(permission, session.principal_id, session.tenant_id, False, "REVOKED", ts)
                 raise PermissionDeniedError("Session or principal revoked")
-            if ts >= session.expires_at:
-                self._record_audit(permission, session.principal_id, session.tenant_id, False, "EXPIRED", ts)
-                raise PermissionDeniedError("Session expired")
+            if not (session.issued_at <= ts < session.expires_at):
+                self._record_audit(permission, session.principal_id, session.tenant_id, False, "NOT_YET_VALID_OR_EXPIRED", ts)
+                raise PermissionDeniedError("Session not yet valid or expired")
             if target_tenant_id is not None and session.tenant_id != target_tenant_id:
                 self._record_audit(permission, session.principal_id, session.tenant_id, False, "CROSS_TENANT", ts)
                 raise PermissionDeniedError("Cross-tenant operation denied")

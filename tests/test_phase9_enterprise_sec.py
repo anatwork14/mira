@@ -292,6 +292,12 @@ def test_p1_regressions_all_six_phase9_findings(tmp_path: Path) -> None:
     forged_sess = replace(std_sess, role=EnterpriseRole.ORG_ADMIN)
     with pytest.raises(PermissionDeniedError, match="tampered"):
         rbac2.authorize(forged_sess, "policy:publish", target_tenant_id="tenant-a", now=1005)
+    # Future-issued session rejected before issued_at
+    _, fut_sess = rbac2.issue_session_token(
+        principal_id="u-fut", org_id="org-a", tenant_id="tenant-a", role=EnterpriseRole.ORG_ADMIN, now=2000
+    )
+    with pytest.raises(PermissionDeniedError, match="not yet valid"):
+        rbac2.authorize(fut_sess, "policy:read", target_tenant_id="tenant-a", now=1000)
 
     # Remaining P1 #2: Mutating returned ManagedEndpoint does NOT mutate internal state
     emgr = EndpointEnrollmentManager()
