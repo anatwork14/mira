@@ -88,6 +88,12 @@ class DashboardState:
     get_feedback: Callable[[], list[dict[str, Any]]] = lambda: []
     submit_feedback: Optional[Callable[[dict[str, Any]], dict[str, Any]]] = None
     review_feedback: Optional[Callable[[str, dict[str, Any]], dict[str, Any]]] = None
+    get_enterprise_overview: Callable[[], dict[str, Any]] = lambda: {
+        "org_count": 0,
+        "endpoint_count": 0,
+        "active_policy_count": 0,
+        "receipt_count": 0,
+    }
     inbox: SecurityInbox = field(default_factory=SecurityInbox)
     simulator: PolicySimulator = field(default_factory=PolicySimulator)
     get_settings: Callable[[], dict[str, Any]] = lambda: {
@@ -119,6 +125,17 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
         if not html_path.is_file():
             raise HTTPException(status_code=500, detail="Dashboard UI asset missing")
         return HTMLResponse(html_path.read_text(encoding="utf-8"))
+
+    @app.get("/enterprise", response_class=HTMLResponse)
+    def enterprise_index():
+        html_path = STATIC_DIR / "enterprise.html"
+        if not html_path.is_file():
+            raise HTTPException(status_code=500, detail="Enterprise Hub UI asset missing")
+        return HTMLResponse(html_path.read_text(encoding="utf-8"))
+
+    @app.get("/api/enterprise/overview")
+    def enterprise_overview():
+        return st.get_enterprise_overview()
 
     @app.get("/api/health")
     async def health():
