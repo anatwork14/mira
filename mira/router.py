@@ -243,12 +243,13 @@ class AdaptiveSecurityRouter:
             if self.classifier is not None:
                 model_invoked = True
                 assessment = self.classifier.classify(observation, retrieval_res, now=now_ts)
+                retrieved_ids = list(dict.fromkeys(exact_ev_ids + [h.id for h in retrieval_res.hits]))
                 final_decision = self.policy_engine.evaluate(
                     observation,
                     raw_text_for_scan=raw_text_for_scan,
                     trust_profile=trust_profile,
                     assessment=assessment,
-                    evidence_ids=exact_ev_ids,
+                    evidence_ids=retrieved_ids,
                     knowledge_version=kv,
                 )
                 if (

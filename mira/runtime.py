@@ -14,7 +14,12 @@ from mira.ai.classifier import SecurityClassifier
 from mira.ai.trust import compute_trust
 from mira.contracts import ResourceMetrics, SecurityEvent, TrustProfile
 from mira.dashboard.app import DashboardState, create_app
-from mira.knowledge.ingestor import KnowledgeIngestor, synthetic_fixtures
+from mira.knowledge.live_bootstrap import (
+    bootstrap_operational_knowledge,
+    list_catalog_passports,
+    query_trust_evidence,
+    try_init_local_e5,
+)
 from mira.policy.engine import PolicyConfig, PolicyEngine
 from mira.retrieval import KnowledgeStore
 from mira.router import AdaptiveSecurityRouter
@@ -46,21 +51,11 @@ def create_live_dashboard_app(
     Path(tel_path).parent.mkdir(parents=True, exist_ok=True)
     Path(kb_path).parent.mkdir(parents=True, exist_ok=True)
 
-    embedder = None
-    if e5_model_path and Path(e5_model_path).is_dir():
-        from mira.embedding import LocalE5
+    embedder = try_init_local_e5(e5_model_path, revision=e5_revision)
 
-        embedder = LocalE5(e5_model_path, revision=e5_revision)
-
-    # Seed curated synthetic fixtures if knowledge DB is brand new
+    # Idempotently bootstrap reviewed software catalog + curated synthetic fixtures
     kb = KnowledgeStore(kb_path, embedder=embedder)
-    rev = kb.db.execute("SELECT version FROM revision WHERE id=1").fetchone()[0]
-    if rev == 0:
-        ingestor = KnowledgeIngestor(kb)
-        import time
-
-        for rec in synthetic_fixtures(int(time.time())):
-            ingestor.ingest(rec, reviewed=True)
+    bootstrap_operational_knowledge(kb)
     kb.close()
 
     def _get_metrics() -> ResourceMetrics:
@@ -90,7 +85,22 @@ def create_live_dashboard_app(
         finally:
             t.close()
         hosts = sorted({ev.canonical_host for ev in events})
-        return [compute_trust(f"https://{h}", []) for h in hosts]
+        if not Path(kb_path).exists():
+            return [compute_trust(f"https://{h}", []) for h in hosts]
+        store = KnowledgeStore(kb_path)
+        try:
+            rev_row = store.db.execute("SELECT version FROM revision WHERE id=1").fetchone()
+            kv = int(rev_row[0]) if rev_row else 0
+            return [
+                compute_trust(
+                    f"https://{h}",
+                    query_trust_evidence(store, f"https://{h}"),
+                    knowledge_version=kv,
+                )
+                for h in hosts
+            ]
+        finally:
+            store.close()
 
     def _get_settings() -> dict:
         db_bytes = Path(tel_path).stat().st_size if Path(tel_path).exists() else 0
@@ -213,22 +223,27 @@ def create_live_dashboard_app(
 
     def _get_knowledge_health() -> dict:
         if not Path(kb_path).exists():
-            return {"knowledge_revision": 0}
+            return {"knowledge_revision": 0, "e5_status": "ready" if embedder is not None else "unavailable"}
         store = KnowledgeStore(kb_path)
         try:
             rev_row = store.db.execute("SELECT version FROM revision WHERE id=1").fetchone()
-            ent_cnt = store.db.execute("SELECT COUNT(*) FROM entities").fetchone()[0]
-            rel_cnt = store.db.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
+            ent_cnt = store.db.execute("SELECT COUNT(*) FROM entity").fetchone()[0]
+            rel_cnt = store.db.execute("SELECT COUNT(*) FROM edge").fetchone()[0]
             ev_cnt = store.db.execute("SELECT COUNT(*) FROM evidence").fetchone()[0]
+            emb_cnt = store.db.execute("SELECT COUNT(*) FROM evidence WHERE vector IS NOT NULL").fetchone()[0]
+            revoked_cnt = store.db.execute("SELECT COUNT(*) FROM revoked_evidence").fetchone()[0]
             return {
                 "knowledge_revision": rev_row[0] if rev_row else 0,
                 "entity_count": ent_cnt,
                 "relationship_count": rel_cnt,
                 "active_evidence_count": ev_cnt,
+                "embedded_evidence_count": emb_cnt,
+                "revoked_evidence_count": revoked_cnt,
+                "e5_status": "ready" if embedder is not None else "unavailable",
                 "database_size_bytes": Path(kb_path).stat().st_size,
             }
         except Exception:
-            return {"knowledge_revision": 0}
+            return {"knowledge_revision": 0, "e5_status": "unavailable"}
         finally:
             store.close()
 
@@ -279,11 +294,13 @@ def create_live_dashboard_app(
             st_fb.close()
 
     state = DashboardState(
+        knowledge_store=KnowledgeStore(kb_path, embedder=embedder),
         knowledge_db_path=kb_path,
         admin_token=admin_token,
         get_metrics=_get_metrics,
         get_events=_get_events,
         get_trust_profiles=_get_trust_profiles,
+        get_software_passports=list_catalog_passports,
         get_agents=_get_agents,
         get_tasks=_get_tasks,
         revoke_task=_revoke_task,

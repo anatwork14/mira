@@ -16,4 +16,14 @@
 
 ## 3. Feed Adapters vs. Operational Ingestion
 - **Implemented Adapters:** OSV, CISA KEV, NVD, CVE JSON, EPSS (`mira/knowledge/feeds.py`, `sources.py`, `updater.py`, `sbom.py`).
-- **Operational Status:** Offline-default unless an explicit transport/refresh job is executed; live Docker containers currently operate on the `5` synthetic fixtures rather than live external feeds.
+## 4. Post-Integration Operational Database (`feat/mira-final-integration`)
+- **Live `/var/lib/mira/knowledge.db` (via `/api/knowledge/health`):**
+  - **Knowledge Revision:** `167`
+  - **Active Evidence Records:** `167` (`5` synthetic fixtures + `130` `ReviewedSoftwareCatalog` software records + `32` EN+VI guidance cards)
+  - **Entities:** `306`
+  - **Relationships:** `137` (`130` `PUBLISHED_BY` + `7` `OFFICIAL_SOURCE_FOR`)
+  - **Revoked Evidence:** `0`
+  - **Database Size:** `262,144` bytes (`256K` + `32K` shm)
+- **LocalE5 Status:**
+  - **Host `.venv` (`LocalE5` + `sentence_transformers`):** `167/167` embedded (`semantic_status="ready"`), verified with `models/multilingual-e5-small`.
+  - **Slim Docker Containers (`mira-proxy`, `mira-dashboard`):** `e5_status="unavailable"` (graceful fallback when `torch`/`sentence_transformers` are omitted to preserve the ~46–68 MiB container footprint); `exact` + `lexical` (FTS5) + `graph` retrieval remain active (`p50=1.25 ms`, `p95=1.47 ms`).

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from mira.ai.classifier import SecurityClassifier
 from mira.ai.intent import IntentAssessor
@@ -18,6 +20,12 @@ from mira.contracts import (
     TrustStatus,
     VulnerabilityAssessment,
     VulnerabilityStatus,
+)
+from mira.enterprise.catalog import ReviewedSoftwareCatalog
+from mira.knowledge.live_bootstrap import (
+    bootstrap_operational_knowledge,
+    query_trust_evidence,
+    try_init_local_e5,
 )
 from mira.policy.agent_policy import AgentPolicyEngine
 from mira.policy.budgets import ResourceBudgetEngine
@@ -47,6 +55,8 @@ class SoftwareAwareMiraAddon(MiraProxyAddon):
         sequence_detector: SequenceDetector | None = None,
         agent_policy: AgentPolicyEngine | None = None,
         intent_assessor: IntentAssessor | None = None,
+        catalog: ReviewedSoftwareCatalog | None = None,
+        knowledge_store: KnowledgeStore | None = None,
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
@@ -55,6 +65,8 @@ class SoftwareAwareMiraAddon(MiraProxyAddon):
         self.sequence_detector = sequence_detector
         self.agent_policy = agent_policy
         self.intent_assessor = intent_assessor
+        self.catalog = catalog
+        self.knowledge_store = knowledge_store
         self._agent_reservations: dict[str, tuple[str, int]] = {}
 
     def request(self, flow) -> None:
@@ -238,20 +250,53 @@ class SoftwareAwareMiraAddon(MiraProxyAddon):
                 evidence_ids=["OSV-OTHER-APP"],
             )
         else:
-            entity = EntityResolutionResult(
-                canonical_host=host,
-                canonical_url=url,
-                software_id=None,
-                software_name="UNKNOWN",
-                resolved_version="UNKNOWN",
-                publisher="UNKNOWN",
-                official_source=False,
-                identity_verified=False,
-                resolution_method="unknown",
+            cat_fact = (
+                self.catalog.exact(f"software:{dl.declared_product}", now=int(time.time()))
+                if self.catalog is not None and dl.declared_product
+                else None
             )
+            if cat_fact is not None:
+                sw_id = cat_fact["entity_id"]
+                official_url = cat_fact.get("official_url")
+                official_host = (urlsplit(official_url).hostname or "").lower() if official_url else ""
+                is_official_match = bool(official_host and official_host == host.lower())
+                ev_ids = []
+                if self.knowledge_store is not None:
+                    res = self.knowledge_store.search(
+                        query="",
+                        keys=[sw_id],
+                        scope="demo",
+                        mode="exact",
+                        top_k=5,
+                    )
+                    ev_ids = [h["id"] for h in res.get("hits", [])]
+                entity = EntityResolutionResult(
+                    canonical_host=host,
+                    canonical_url=url,
+                    software_id=sw_id,
+                    software_name=cat_fact["name"],
+                    resolved_version=dl.declared_version or "UNKNOWN",
+                    publisher=cat_fact["publisher_id"].replace("publisher:", "", 1),
+                    official_source=is_official_match,
+                    identity_verified=is_official_match and (dl.declared_version or "UNKNOWN") != "UNKNOWN",
+                    resolution_method="catalog_exact",
+                    evidence_ids=ev_ids,
+                )
+            else:
+                entity = EntityResolutionResult(
+                    canonical_host=host,
+                    canonical_url=url,
+                    software_id=None,
+                    software_name="UNKNOWN",
+                    resolved_version="UNKNOWN",
+                    publisher="UNKNOWN",
+                    official_source=False,
+                    identity_verified=False,
+                    resolution_method="unknown",
+                )
             vuln = VulnerabilityAssessment(
-                software_id="UNKNOWN",
-                version="UNKNOWN",
+                software_id=entity.software_id or "UNKNOWN",
+                version=entity.resolved_version,
                 status=VulnerabilityStatus.UNKNOWN_VERSION,
             )
 
@@ -316,7 +361,12 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
 
     policy = PolicyEngine(PolicyConfig(denylisted_hosts=denylisted))
     telemetry = TelemetryStore(tel_path)
-    knowledge = KnowledgeStore(kb_path)
+    embedder = try_init_local_e5(
+        os.environ.get("MIRA_E5_MODEL_PATH"),
+        revision=os.environ.get("MIRA_E5_REVISION", "614241f622f53c4eeff9890bdc4f31cfecc418b3"),
+    )
+    knowledge = KnowledgeStore(kb_path, embedder=embedder)
+    bootstrap_operational_knowledge(knowledge)
     classifier = SecurityClassifier(
         endpoint=llm_endpoint,
         model_version=model_version,
@@ -328,7 +378,10 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
         knowledge_store=knowledge,
         classifier=classifier,
         telemetry_store=telemetry,
+        trust_evidence_provider=lambda origin: query_trust_evidence(knowledge, origin),
     )
+    now_ts = int(time.time())
+    catalog = ReviewedSoftwareCatalog(observed_at=now_ts, expires_at=now_ts + 86400 * 30)
     sw_policy = SoftwarePolicyEngine(
         SoftwarePolicyConfig(
             department_allowed_software={
@@ -362,6 +415,8 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
         sequence_detector=seq_detector,
         agent_policy=agent_policy,
         intent_assessor=intent_assessor,
+        catalog=catalog,
+        knowledge_store=knowledge,
     )
 
 

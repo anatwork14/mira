@@ -11,10 +11,10 @@
 - **Live Model Inference:** `Qwen3.5-0.8B-Q4_0.gguf` (`mira-llm`) verified live at `643.66 ms` (`45` tokens); `multilingual-e5-small` verified in `benchmarks/run_phase10_eval.py`.
 - **Flagship 5-Part Demo (`scripts/run_flagship_demo.py`):** `5 / 5` PASSED.
 
-## Honest Gaps & Post-Release Backlog
-1. **Runtime Wiring vs. Library Modules:** Core proxy, Qwen classifier, software download policy, temporal hooks, agent auth/budgets/IFC, and dashboard APIs are live-wired in `docker/proxy/mitm_entry.py` and `mira/runtime.py`. Phase 8/8.5/9 knowledge pack loaders, macOS inventory, personal proxy manager, and enterprise modules (`tenancy`, `rbac`, `policy_bundle`, `receipts`, `catalog`, `private_kb`, `exposure_graph`) are verified standalone libraries/APIs not yet auto-wired into `mitm_entry.py`'s hot path.
-2. **Operational Knowledge DB:** `/var/lib/mira/knowledge.db` in `mira-proxy` currently holds `5` synthetic bootstrap fixtures (`revision=5`); `ReviewedSoftwareCatalog` (`130` products) is not yet auto-ingested on container boot, and `KnowledgeStore` in `mitm_entry.py` is constructed without `LocalE5` unless explicitly enabled.
-3. **Platform & Scale Boundaries:** Qualified on macOS ARM64 + 5-container Docker lab; native Linux/Windows personal proxy, external corporate OIDC IdP, MDM execution blocking, and multi-hour real-internet soak testing remain in the post-beta backlog.
+## Honest Gaps & Post-Integration Status (`feat/mira-final-integration`)
+1. **Operational Knowledge Integration (Resolved):** `mira/knowledge/live_bootstrap.py` idempotently populates `/var/lib/mira/knowledge.db` with `167` verified records (`5` synthetic + `130` `ReviewedSoftwareCatalog` products + `32` EN+VI guidance cards, `306` entities, `137` relationships). `ReviewedSoftwareCatalog` is wired into `docker/proxy/mitm_entry.py` and `/api/software` (`130` products). `LocalE5` initializes automatically where `torch`/`sentence_transformers` are present (host `.venv`: `167/167` embedded) and degrades gracefully in slim Docker containers (`e5_status="unavailable"`).
+2. **Standalone Enterprise & Host Modules (Explicitly Labeled):** Enterprise multi-tenancy, RBAC, policy bundles, and verification receipts (`mira/enterprise/`, `qualify_9.py` 5/5), plus macOS inventory and personal proxy CLI (`qualify_8.py` / `verify_install.py`) remain standalone library/pilot capabilities rather than auto-enforced `mitm_entry.py` hot-path middleware.
+3. **Platform & Scale Boundaries:** Qualified on macOS ARM64 + 5-container Docker lab (`351/351` CI tests, `43/43` cumulative live Docker qualification tests, `7/7` Priority 2 end-to-end flows); native Linux/Windows personal proxy, external corporate OIDC IdP, MDM execution blocking, and multi-hour real-internet soak testing remain in the post-beta backlog.
 
 ## Final Classification
 **`READY_FOR_MAINTAINER_ACCEPTANCE`** *(Explicitly not `PRODUCTION_READY`.)*

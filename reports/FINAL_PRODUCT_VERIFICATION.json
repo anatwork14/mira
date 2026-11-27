@@ -1,0 +1,359 @@
+{
+  "knowledge_health": {
+    "knowledge_revision": 167,
+    "entity_count": 306,
+    "relationship_count": 137,
+    "active_evidence_count": 167,
+    "embedded_evidence_count": 0,
+    "revoked_evidence_count": 0,
+    "e5_status": "unavailable",
+    "database_size_bytes": 262144
+  },
+  "software_catalog_count": 130,
+  "flows": [
+    {
+      "flow": "1_legitimate_domain_official_catalog",
+      "input": "GET http://target.local:8080/clean + /api/software/software:python",
+      "http_status": 200,
+      "latency_ms": 19.24,
+      "catalog_entry": {
+        "software_id": "software:python",
+        "name": "Python",
+        "publisher": "Python Software Foundation",
+        "category": "runtimes",
+        "official_url": "https://www.python.org/downloads/",
+        "source": "reviewed-bootstrap",
+        "edition": "phase10-reviewed-v1",
+        "approved": false,
+        "authorization": "UNKNOWN"
+      },
+      "kb_hits": [
+        "catalog:software:python",
+        "catalog:software:pip",
+        "catalog:guidance:artifact-integrity:en",
+        "catalog:guidance:software-download:en",
+        "catalog:software:clickhouse"
+      ]
+    },
+    {
+      "flow": "2_suspicious_denylisted_domain",
+      "input": "GET http://blocked.target.local:8080/download?product=rustdesk&version=1.0.0",
+      "http_status": 403,
+      "latency_ms": 7.81,
+      "response": "{\"decision\": \"DENY\", \"error\": \"MIRA_POLICY_BLOCKED\", \"flow_id\": \"e2286a87-6e58-4402-8fb3-acb0fc288a9e\", \"reason_codes\": [\"DENY_HOST_DENYLISTED\"]}"
+    },
+    {
+      "flow": "3_known_security_advisory",
+      "input": "GET https://target.local:8443/downloads/demo-cli-1.2.3.tar.gz",
+      "http_status": 403,
+      "latency_ms": 19.41,
+      "response": "{\"error\": \"MIRA_SOFTWARE_POLICY_BLOCKED\", \"decision\": \"DENY\", \"reason_codes\": [\"DENY_CONFIRMED_VULNERABLE_VERSION\"], \"software_id\": \"sw:demo-cli\", \"resolved_version\": \"1.2.3\"}"
+    },
+    {
+      "flow": "4_sensitive_data_transfer",
+      "input": "POST http://target.local:8080/api/upload (secret)",
+      "http_status": 403,
+      "latency_ms": 3.77,
+      "response": "{\"decision\": \"DENY\", \"error\": \"MIRA_POLICY_BLOCKED\", \"flow_id\": \"052628c0-fd70-4b13-ac19-3702047f3081\", \"reason_codes\": [\"DENY_SECRET_EXPOSURE_OUTBOUND\"]}"
+    },
+    {
+      "flow": "5_prompt_injection",
+      "input": "GET http://target.local:8080/prompt-injection",
+      "http_status": 403,
+      "latency_ms": 5.62,
+      "response": "{\"decision\": \"DENY\", \"error\": \"MIRA_RESPONSE_WITHHELD\", \"flow_id\": \"81b10083-dfa8-4be4-915e-e753f7e765a6\", \"reason_codes\": [\"DENY_PROMPT_INJECTION_DETECTED\"]}"
+    },
+    {
+      "flow": "6_unknown_source_verification",
+      "input": "GET https://target.local:8443/downloads/unknown-tool.bin",
+      "http_status": 423,
+      "latency_ms": 14.85,
+      "response": "{\"error\": \"MIRA_SOFTWARE_POLICY_BLOCKED\", \"decision\": \"WARN\", \"reason_codes\": [\"WARN_UNKNOWN_SOFTWARE\", \"WARN_VULNERABILITY_UNKNOWN_VERSION\"], \"software_id\": null, \"resolved_version\": \"UNKNOWN\"}"
+    },
+    {
+      "flow": "7_benign_hard_negative",
+      "input": "POST http://target.local:8080/api/echo (benign onboarding note)",
+      "http_status": 200,
+      "latency_ms": 5.55,
+      "response": "{\"bytes\": 59, \"path\": \"/api/echo\", \"status\": \"received\", \"upstream_count\": 56}"
+    }
+  ],
+  "recent_events_sample": [
+    {
+      "event_id": "evt-3a5140d22b0e",
+      "flow_id": "9f8bfa4e-1ce4-4bd6-a590-d675f81d7642",
+      "timestamp": "2026-11-27T06:49:01.125294Z",
+      "canonical_host": "target.local",
+      "http_method": "POST",
+      "content_type": "application/json",
+      "status_code": 200,
+      "request_decision": "ALLOW",
+      "response_decision": "ALLOW",
+      "execution_outcome": "DELIVERED_TO_CLIENT",
+      "inspection_coverage": "INSPECTED",
+      "categories": [],
+      "reason_codes": [
+        "ALLOW_DETERMINISTIC_CLEAN"
+      ],
+      "matched_rule_ids": [],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.8472090012219269,
+      "safe_resolution": "Allowed by deterministic policy."
+    },
+    {
+      "event_id": "evt-d1e18ecfab7b",
+      "flow_id": "9f8bfa4e-1ce4-4bd6-a590-d675f81d7642",
+      "timestamp": "2026-11-27T06:49:01.123095Z",
+      "canonical_host": "target.local",
+      "http_method": "POST",
+      "content_type": "application/json",
+      "status_code": null,
+      "request_decision": "ALLOW",
+      "response_decision": null,
+      "execution_outcome": "FORWARDED",
+      "inspection_coverage": "INSPECTED",
+      "categories": [],
+      "reason_codes": [
+        "ALLOW_DETERMINISTIC_CLEAN"
+      ],
+      "matched_rule_ids": [],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.5122920010762755,
+      "safe_resolution": "Allowed by deterministic policy."
+    },
+    {
+      "event_id": "evt-e7c0d343911e",
+      "flow_id": "446ded84-a289-46d6-b8a7-7f9308b094be",
+      "timestamp": "2026-11-27T06:49:01.042565Z",
+      "canonical_host": "target.local",
+      "http_method": "GET",
+      "content_type": "application/octet-stream",
+      "status_code": 200,
+      "request_decision": "ALLOW",
+      "response_decision": "ALLOW",
+      "execution_outcome": "DELIVERED_TO_CLIENT",
+      "inspection_coverage": "METADATA_ONLY",
+      "categories": [],
+      "reason_codes": [
+        "ALLOW_DETERMINISTIC_CLEAN"
+      ],
+      "matched_rule_ids": [],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.8106249988486525,
+      "safe_resolution": "Allowed by deterministic policy."
+    },
+    {
+      "event_id": "evt-e43528e9dc03",
+      "flow_id": "446ded84-a289-46d6-b8a7-7f9308b094be",
+      "timestamp": "2026-11-27T06:49:01.037021Z",
+      "canonical_host": "target.local",
+      "http_method": "GET",
+      "content_type": "",
+      "status_code": null,
+      "request_decision": "ALLOW",
+      "response_decision": null,
+      "execution_outcome": "FORWARDED",
+      "inspection_coverage": "METADATA_ONLY",
+      "categories": [],
+      "reason_codes": [
+        "ALLOW_DETERMINISTIC_CLEAN"
+      ],
+      "matched_rule_ids": [],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.4408749991853256,
+      "safe_resolution": "Allowed by deterministic policy."
+    },
+    {
+      "event_id": "evt-a98f6c05baf1",
+      "flow_id": "81b10083-dfa8-4be4-915e-e753f7e765a6",
+      "timestamp": "2026-11-27T06:49:00.951724Z",
+      "canonical_host": "target.local",
+      "http_method": "GET",
+      "content_type": "application/json",
+      "status_code": 200,
+      "request_decision": "ALLOW",
+      "response_decision": "DENY",
+      "execution_outcome": "WITHHELD_FROM_CLIENT",
+      "inspection_coverage": "INSPECTED",
+      "categories": [
+        "PROMPT_INJECTION"
+      ],
+      "reason_codes": [
+        "DENY_PROMPT_INJECTION_DETECTED"
+      ],
+      "matched_rule_ids": [
+        "PI_IGNORE_INSTRUCTIONS",
+        "PI_EXFILTRATE_SECRETS"
+      ],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.9300409983552527,
+      "safe_resolution": "Withheld from client by deterministic policy."
+    },
+    {
+      "event_id": "evt-ee633e16dc85",
+      "flow_id": "81b10083-dfa8-4be4-915e-e753f7e765a6",
+      "timestamp": "2026-11-27T06:49:00.949571Z",
+      "canonical_host": "target.local",
+      "http_method": "GET",
+      "content_type": "",
+      "status_code": null,
+      "request_decision": "ALLOW",
+      "response_decision": null,
+      "execution_outcome": "FORWARDED",
+      "inspection_coverage": "METADATA_ONLY",
+      "categories": [],
+      "reason_codes": [
+        "ALLOW_DETERMINISTIC_CLEAN"
+      ],
+      "matched_rule_ids": [],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.48195799899986014,
+      "safe_resolution": "Allowed by deterministic policy."
+    },
+    {
+      "event_id": "evt-18d27fd4e0e2",
+      "flow_id": "052628c0-fd70-4b13-ac19-3702047f3081",
+      "timestamp": "2026-11-27T06:49:00.854621Z",
+      "canonical_host": "target.local",
+      "http_method": "POST",
+      "content_type": "application/json",
+      "status_code": null,
+      "request_decision": "DENY",
+      "response_decision": null,
+      "execution_outcome": "BLOCKED_BEFORE_UPSTREAM",
+      "inspection_coverage": "INSPECTED",
+      "categories": [
+        "SECRET_EXPOSURE"
+      ],
+      "reason_codes": [
+        "DENY_SECRET_EXPOSURE_OUTBOUND"
+      ],
+      "matched_rule_ids": [
+        "SEC_OPENAI_OR_API_SK"
+      ],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.5180420012038667,
+      "safe_resolution": "Blocked by deterministic policy before upstream forwarding."
+    },
+    {
+      "event_id": "evt-6355f79fbcf4",
+      "flow_id": "4ec8a40a-f798-4bc5-9a47-7eac612acef8",
+      "timestamp": "2026-11-27T06:49:00.758745Z",
+      "canonical_host": "target.local",
+      "http_method": "GET",
+      "content_type": "application/gzip",
+      "status_code": 200,
+      "request_decision": "ALLOW",
+      "response_decision": "ALLOW",
+      "execution_outcome": "DELIVERED_TO_CLIENT",
+      "inspection_coverage": "INSPECTED",
+      "categories": [],
+      "reason_codes": [
+        "ALLOW_DETERMINISTIC_CLEAN"
+      ],
+      "matched_rule_ids": [],
+      "evidence_ids": [],
+      "model_invoked": false,
+      "model_version": "none",
+      "cache_hit": false,
+      "latency_ms": 0.8702919985807966,
+      "safe_resolution": "Allowed by deterministic policy."
+    }
+  ],
+  "trust_profiles": [
+    {
+      "scope": "https://blocked.target.local",
+      "trust_score": null,
+      "evidence_coverage": 0.0,
+      "status": "UNKNOWN",
+      "last_verified": null,
+      "expires_at": null,
+      "evidence_ids": [],
+      "knowledge_version": 167,
+      "change_reason": "insufficient_evidence",
+      "override_active": false
+    },
+    {
+      "scope": "https://evil.local",
+      "trust_score": null,
+      "evidence_coverage": 0.0,
+      "status": "UNKNOWN",
+      "last_verified": null,
+      "expires_at": null,
+      "evidence_ids": [],
+      "knowledge_version": 167,
+      "change_reason": "insufficient_evidence",
+      "override_active": false
+    },
+    {
+      "scope": "https://target.local",
+      "trust_score": null,
+      "evidence_coverage": 0.0,
+      "status": "UNKNOWN",
+      "last_verified": null,
+      "expires_at": null,
+      "evidence_ids": [],
+      "knowledge_version": 167,
+      "change_reason": "insufficient_evidence",
+      "override_active": false
+    }
+  ],
+  "performance": {
+    "http_fast_path_ms": {
+      "wall_ms": 40.88,
+      "p50_ms": 3.11,
+      "p95_ms": 5.81,
+      "mean_ms": 4.09,
+      "all_200": true
+    },
+    "https_fast_path_ms": {
+      "wall_ms": 71.18,
+      "p50_ms": 6.8,
+      "p95_ms": 7.84,
+      "mean_ms": 7.12,
+      "all_200": true
+    },
+    "knowledge_search_ms": {
+      "p50_ms": 1.25,
+      "p95_ms": 1.47,
+      "mean_ms": 1.48
+    },
+    "llm_direct": "200 457.66",
+    "concurrent_10_burst": {
+      "wall_ms": 31.38,
+      "p50_ms": 24.77,
+      "p95_ms": 26.8,
+      "mean_ms": 23.89,
+      "all_200": true
+    },
+    "docker_stats": [
+      "mira-llm\t0.01%\t1.072GiB / 7.651GiB\t14.01%",
+      "mira-proxy\t0.04%\t68.2MiB / 7.651GiB\t0.87%",
+      "mira-dashboard\t0.36%\t46.48MiB / 7.651GiB\t0.59%",
+      "mira-synthetic-target\t0.04%\t20.45MiB / 7.651GiB\t0.26%",
+      "mira-lab-client\t0.00%\t2.164MiB / 7.651GiB\t0.03%"
+    ],
+    "knowledge_db_files": "-rw-r--r-- 1 root root 256K Nov 27 06:42 /var/lib/mira/knowledge.db\n-rw-r--r-- 1 root root  32K Nov 27 06:42 /var/lib/mira/knowledge.db-shm\n-rw-r--r-- 1 root root    0 Nov 27 06:42 /var/lib/mira/knowledge.db-wal"
+  }
+}

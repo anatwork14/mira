@@ -37,6 +37,7 @@ services:
         -s /app/docker/proxy/mitm_entry.py
     volumes:
       - ../:/app:ro
+      - /Users/teobun/Desktop/workspace/projects/mira/models:/models:ro
       - ./ca/out:/certs:ro
       - mira_telemetry:/var/lib/mira
     environment:
@@ -44,6 +45,7 @@ services:
       - MIRA_MITMPROXY_LOAD=1
       - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
       - MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db
+      - MIRA_E5_MODEL_PATH=/models/multilingual-e5-small
       - MIRA_LLM_ENDPOINT=http://mira-llm:8080
       - MIRA_MODEL_VERSION=Qwen3.5-0.8B-Q4_0
       - MIRA_DENYLIST_HOSTS=blocked.target.local
@@ -100,11 +102,13 @@ services:
     container_name: mira-dashboard
     volumes:
       - ../:/app:ro
+      - /Users/teobun/Desktop/workspace/projects/mira/models:/models:ro
       - mira_telemetry:/var/lib/mira
     environment:
       - PYTHONPATH=/app
       - MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db
       - MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db
+      - MIRA_E5_MODEL_PATH=/models/multilingual-e5-small
       - MIRA_LLM_ENDPOINT=http://mira-llm:8080
       - MIRA_MODEL_VERSION=Qwen3.5-0.8B-Q4_0
       - DASHBOARD_HOST=0.0.0.0
