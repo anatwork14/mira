@@ -21,22 +21,31 @@ from mira.contracts import (
 )
 
 _NORM_VER_RE = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|b|rc|alpha|beta)(\d*))?$")
+_PRE_CANON = {"alpha": "a", "a": "a", "beta": "b", "b": "b", "rc": "rc"}
 
 
-def _normalize_version(ver: str) -> Optional[tuple[int, int, int, str, int]]:
-    """Normalize SemVer / PEP 440 version (e.g. '1.2' == '1.2.0'). Returns None if unsupported."""
-    v = (ver or "").strip().lower()
-    if not v or v == "unknown":
+def _normalize_version(ver: str) -> Optional[object]:
+    """Normalize PEP 440 / SemVer versions (e.g. '1.2' == '1.2.0', '1.2.0a1' == '1.2.0alpha1')."""
+    v = (ver or "").strip()
+    if not v or v.lower() == "unknown":
         return None
-    m = _NORM_VER_RE.fullmatch(v)
-    if not m:
-        return None
-    major = int(m.group(1))
-    minor = int(m.group(2) or 0)
-    patch = int(m.group(3) or 0)
-    pre_tag = m.group(4) or ""
-    pre_num = int(m.group(5) or 0) if pre_tag else 0
-    return (major, minor, patch, pre_tag, pre_num)
+    try:
+        from packaging.version import InvalidVersion, Version
+
+        try:
+            return Version(v)
+        except InvalidVersion:
+            return None
+    except ImportError:
+        m = _NORM_VER_RE.fullmatch(v.lower())
+        if not m:
+            return None
+        major = int(m.group(1))
+        minor = int(m.group(2) or 0)
+        patch = int(m.group(3) or 0)
+        pre_tag = _PRE_CANON.get(m.group(4) or "", "")
+        pre_num = int(m.group(5) or 0) if pre_tag else 0
+        return (major, minor, patch, 0 if pre_tag else 1, pre_tag, pre_num)
 
 
 @dataclass(frozen=True)

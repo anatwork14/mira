@@ -59,7 +59,9 @@ LEGACY_DATA_FILES = frozenset({"manifest.json", "records.jsonl"})
 LEGACY_ALL_FILES = LEGACY_DATA_FILES | frozenset({"checksums.json", "signature.sig"})
 _ALLOWED_FILES = K02_ALL_FILES | LEGACY_ALL_FILES
 
-_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
+_SEMVER_RE = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$"
+)
 
 
 class PackSecurityError(ValueError):
@@ -261,9 +263,24 @@ class SecurePackManager:
                     self._validate_file_content(info.filename, chunk)
                     files[info.filename] = chunk
         else:
-            # Streaming tar mode (r|*) enforces bounds incrementally before full enumeration
+            # P1 #1: Bound total decompressed TAR stream bytes BEFORE tarfile.open()
+            import zlib
+
+            if archive_bytes[:2] == b"\x1f\x8b":
+                try:
+                    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                    raw_tar = decomp.decompress(archive_bytes, self.max_uncompressed_bytes + 1)
+                except zlib.error as exc:
+                    raise PackSecurityError("Corrupt gzip tar archive") from exc
+                if len(raw_tar) > self.max_uncompressed_bytes:
+                    raise PackSecurityError("Decompression bomb / max_uncompressed_bytes exceeded")
+            else:
+                if len(archive_bytes) > self.max_uncompressed_bytes:
+                    raise PackSecurityError("Decompression bomb / max_uncompressed_bytes exceeded")
+                raw_tar = archive_bytes
+
             try:
-                with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r|*") as tf:
+                with tarfile.open(fileobj=io.BytesIO(raw_tar), mode="r:") as tf:
                     for m in tf:
                         if m.isdir():
                             continue
@@ -374,10 +391,10 @@ class SecurePackManager:
         except (InvalidSignature, ValueError) as exc:
             raise PackSecurityError("Invalid Ed25519 pack signature") from exc
 
-        # P1 #5: Strict SemVer precedence + same-version conflict rejection
+        # P1 #3 & #5: Strict canonical SemVer precedence + same-version conflict rejection
         ver_tuple = parse_semver(manifest.version)
         pack_digest = hashlib.sha256(files["checksums.json"]).hexdigest()
-        prev_digest = self._pack_digests.get((manifest.pack_id, manifest.version))
+        prev_digest = self._pack_digests.get((manifest.pack_id, ver_tuple))
         if prev_digest is not None and prev_digest != pack_digest:
             raise PackSecurityError("Conflicting content at the same pack version")
         prev_high = self._highest_versions.get(manifest.pack_id)
@@ -386,29 +403,50 @@ class SecurePackManager:
                 f"Rollback rejected: {manifest.pack_id} {manifest.version} < active {prev_high}"
             )
 
-        # Dependency check
+        # P1 #7: Dependency version check (e.g. 'base@1.0.0' must match active version)
         for dep in manifest.dependencies:
-            dep_id = dep.split("@", 1)[0]
+            if "@" in dep:
+                dep_id, dep_ver = dep.split("@", 1)
+                dep_ver_tuple = parse_semver(dep_ver)
+            else:
+                dep_id, dep_ver_tuple = dep, None
             dep_rec = self._lifecycle.get(dep_id)
             if dep_rec is None or dep_rec.status != PackStatus.ACTIVE:
                 raise PackSecurityError(f"Missing or inactive dependency: {dep!r}")
+            if dep_ver_tuple is not None and parse_semver(dep_rec.version) != dep_ver_tuple:
+                raise PackSecurityError(
+                    f"Dependency version mismatch for {dep!r}: active is {dep_rec.version!r}"
+                )
 
-        # P1 #4: Supersede prior version records for this pack_id before activating new version
-        for vis in self._active_records:
-            self._active_records[vis] = [
-                r for r in self._active_records[vis] if r.get("_pack_id") != manifest.pack_id
-            ]
+        # P1 #6: Parse K02 relationships (if present) to preserve entity <-> evidence bindings
+        rel_entities_by_ev: dict[str, set[str]] = {}
+        if is_k02 and files.get("relationships.jsonl"):
+            for rln in files["relationships.jsonl"].decode("utf-8").splitlines():
+                if not rln.strip():
+                    continue
+                rel = json.loads(rln)
+                if not isinstance(rel, dict):
+                    raise PackSecurityError("Relationship record must be a JSON object")
+                ev_id = str(rel.get("evidence_id", ""))
+                if ev_id:
+                    s = rel_entities_by_ev.setdefault(ev_id, set())
+                    for k in ("source", "target"):
+                        if rel.get(k):
+                            s.add(str(rel[k]))
 
-        # P1 #6: K05 Poisoning defense — screen ALL text fields & intra-pack/cross-pack conflicts
+        # P1 #4: Parse, validate, and screen ALL records BEFORE mutating active state (atomic swap)
         raw_lines = [ln for ln in files[records_file].decode("utf-8").splitlines() if ln.strip()]
         seen_claims: dict[str, set[str]] = {}
         for r in self._active_records[manifest.visibility]:
+            if r.get("_pack_id") == manifest.pack_id:
+                continue  # Will be superseded atomically below
             eid = str(r.get("entity_id", r.get("id", "")))
             claim = str(r.get("claim", ""))
             if eid and claim:
                 seen_claims.setdefault(eid, set()).add(claim)
 
         accepted: list[dict[str, Any]] = []
+        staged_quarantine: list[QuarantinedRecord] = []
         for ln in raw_lines:
             rec = json.loads(ln)
             if not isinstance(rec, dict):
@@ -416,7 +454,7 @@ class SecurePackManager:
             entity_id = str(rec.get("entity_id", rec.get("id", "")))
             all_text = " ".join(_extract_all_strings(rec))
             if detect_prompt_injection(all_text):
-                self.quarantine_queue.append(
+                staged_quarantine.append(
                     QuarantinedRecord(
                         pack_id=manifest.pack_id,
                         entity_id=entity_id,
@@ -428,7 +466,7 @@ class SecurePackManager:
             claim_val = str(rec.get("claim", ""))
             if entity_id and claim_val:
                 if entity_id in seen_claims and claim_val not in seen_claims[entity_id]:
-                    self.quarantine_queue.append(
+                    staged_quarantine.append(
                         QuarantinedRecord(
                             pack_id=manifest.pack_id,
                             entity_id=entity_id,
@@ -439,17 +477,39 @@ class SecurePackManager:
                     continue
                 seen_claims.setdefault(entity_id, set()).add(claim_val)
 
+            # Collect all indexed entity IDs (entity_id, id, entities, source, target, relationships)
+            indexed_ids: set[str] = set()
+            for k in ("entity_id", "id", "source", "target"):
+                if rec.get(k):
+                    indexed_ids.add(str(rec[k]))
+            if isinstance(rec.get("entities"), list):
+                for e in rec["entities"]:
+                    indexed_ids.add(str(e))
+            if rec.get("id") and str(rec["id"]) in rel_entities_by_ev:
+                indexed_ids.update(rel_entities_by_ev[str(rec["id"])])
+
+            rec_exp = exp_ts
+            if isinstance(rec.get("expires_at"), int):
+                rec_exp = min(rec_exp, int(rec["expires_at"]))
+
             rec_copy = dict(rec)
             rec_copy["_pack_id"] = manifest.pack_id
             rec_copy["_version"] = manifest.version
             rec_copy["_publisher"] = manifest.publisher
-            rec_copy["_expires_at"] = exp_ts
+            rec_copy["_expires_at"] = rec_exp
             rec_copy["_visibility"] = manifest.visibility.value
+            rec_copy["_indexed_entities"] = sorted(indexed_ids)
             accepted.append(rec_copy)
 
+        # Atomic commit: supersede prior version records only after all validation succeeded
+        for vis in self._active_records:
+            self._active_records[vis] = [
+                r for r in self._active_records[vis] if r.get("_pack_id") != manifest.pack_id
+            ]
         self._active_records[manifest.visibility].extend(accepted)
+        self.quarantine_queue.extend(staged_quarantine)
         self._highest_versions[manifest.pack_id] = ver_tuple
-        self._pack_digests[(manifest.pack_id, manifest.version)] = pack_digest
+        self._pack_digests[(manifest.pack_id, ver_tuple)] = pack_digest
         lifecycle = PackLifecycleRecord(
             pack_id=manifest.pack_id,
             version=manifest.version,
@@ -485,6 +545,7 @@ class SecurePackManager:
             for r in self._active_records[b]:
                 if r.get("_expires_at", 0) <= ts:
                     continue
-                if r.get("entity_id", r.get("id")) == entity_id:
+                indexed = r.get("_indexed_entities", [])
+                if entity_id in indexed or r.get("entity_id", r.get("id")) == entity_id:
                     out.append(dict(r))
         return out

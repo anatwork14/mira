@@ -366,3 +366,76 @@ def test_p1_regressions_all_nine_findings() -> None:
     assert by_r["h-norm"].classification == ExposureClassification.CONFIRMED_APPLICABLE
     assert by_r["h-weird"].classification == ExposureClassification.UNKNOWN
 
+
+def test_p1_regressions_seven_additional_findings() -> None:
+    priv = Ed25519PrivateKey.generate()
+    mgr = SecurePackManager(max_uncompressed_bytes=4096)
+    mgr.register_publisher("pub-trusted", priv.public_key())
+
+    # 1. PackVisibility enum normalized in STIX export (never exports PackVisibility.PRIVATE)
+    stix = export_stix_bundle(
+        [{"entity_id": "domain:enum-priv", "fact": "secret", "visibility": PackVisibility.PRIVATE}],
+        public_export=True,
+    )
+    assert stix["objects"] == []
+
+    # 2. Non-canonical SemVer ('02.0.0') rejected
+    z_noncanon = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-nc", version="02.0.0"),
+        records=[],
+        private_key=priv,
+    )
+    with pytest.raises(PackSecurityError, match="Invalid semantic version"):
+        mgr.load_pack(z_noncanon, now=1_800_000_000)
+
+    # 3. Atomic swap: failed v2 never leaves v1 missing
+    z_v1 = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-atomic", version="1.0.0"),
+        records=[{"entity_id": "domain:keep", "claim": "ok"}],
+        private_key=priv,
+    )
+    mgr.load_pack(z_v1, now=1_800_000_000)
+    z_v2_bad = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-atomic", version="2.0.0"),
+        records=[],
+        private_key=priv,
+        extra_files={"evidence.jsonl": b"not-valid-json\n"},
+    )
+    with pytest.raises(Exception):
+        mgr.load_pack(z_v2_bad, now=1_800_000_000)
+    assert len(mgr.query_records("domain:keep", now=1_800_000_000)) == 1
+
+    # 4. Dependency version mismatch ('p-atomic@999.0.0') rejected
+    z_dep_bad = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-dep", version="1.0.0", dependencies=["p-atomic@999.0.0"]),
+        records=[],
+        private_key=priv,
+    )
+    with pytest.raises(PackSecurityError, match="Dependency version mismatch"):
+        mgr.load_pack(z_dep_bad, now=1_800_000_000)
+
+    # 5. Evidence-level expires_at filtered in query_records
+    z_ev_exp = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-evexp", version="1.0.0"),
+        records=[{"entity_id": "domain:short", "expires_at": 1_800_000_100}],
+        private_key=priv,
+    )
+    mgr.load_pack(z_ev_exp, now=1_800_000_000)
+    assert len(mgr.query_records("domain:short", now=1_800_000_050)) == 1
+    assert mgr.query_records("domain:short", now=1_800_000_200) == []
+
+    # 6. PEP 440 canonical version matching ('1.2.0a1' == '1.2.0alpha1')
+    analyzer = ContinuousExposureAnalyzer()
+    ev = SecurityEvidence(
+        evidence_id="EV-PEP", source="nvd", observed_at=1000, expires_at=9999,
+        verification_state="verified", normalized_fact="alpha vuln",
+    )
+    res = analyzer.analyze(
+        evidence=ev,
+        affected_entity_id="software:pkg",
+        affected_versions=["1.2.0alpha1"],
+        inventory=[InventoryItem("h-alpha", "software:pkg", "1.2.0a1", "installed")],
+        now=2000,
+    )
+    assert res[0].classification == ExposureClassification.CONFIRMED_APPLICABLE
+

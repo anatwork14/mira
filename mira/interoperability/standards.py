@@ -51,14 +51,19 @@ def export_stix_bundle(
 
     When public_export=True, private and local-only records are strictly excluded.
     """
+    def _norm_vis(val: Any) -> str:
+        if isinstance(val, PackVisibility):
+            return val.value.lower()
+        return str(val).lower()
+
     objects: list[dict[str, Any]] = []
     for rec in records:
         auth_vis = rec.get("_visibility")
         decl_vis = rec.get("visibility")
-        if auth_vis is not None and decl_vis is not None and str(auth_vis).lower() != str(decl_vis).lower():
+        if auth_vis is not None and decl_vis is not None and _norm_vis(auth_vis) != _norm_vis(decl_vis):
             raise ValueError(f"Conflicting visibility labels: _visibility={auth_vis!r} vs visibility={decl_vis!r}")
         # Apply most restrictive visibility; authoritative _visibility can never be weakened
-        vis_candidates = [str(v).lower() for v in (auth_vis, decl_vis) if v is not None]
+        vis_candidates = [_norm_vis(v) for v in (auth_vis, decl_vis) if v is not None]
         if any(v in _PRIVATE_VISIBILITIES for v in vis_candidates):
             effective_vis = PackVisibility.LOCAL_ONLY.value if PackVisibility.LOCAL_ONLY.value in vis_candidates else PackVisibility.PRIVATE.value
         else:
