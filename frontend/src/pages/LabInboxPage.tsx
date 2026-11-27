@@ -86,8 +86,8 @@ export default function LabInboxPage() {
             </div>
             {(retRes.hits || []).map((h: any) => (
               <div key={h.id} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5">
-                <div className="flex justify-between font-mono text-[11px]">
-                  <span className="text-teal-400">{h.id}</span>
+                <div className="flex flex-wrap justify-between gap-1 font-mono text-[11px] break-all">
+                  <span style={{ color: "var(--accent)" }}>{h.id}</span>
                   <span>channels={h.channels?.join("+")} · score={Number(h.rank_score || 0).toFixed(4)}</span>
                 </div>
                 <div className="mt-1">{h.text}</div>

@@ -7,54 +7,93 @@ import {
   GitBranch,
   LayoutDashboard,
   Menu,
-  Moon,
   Network,
+  Palette,
+  SearchCode,
   ShieldCheck,
-  Sun,
   Terminal,
   Users,
   X,
 } from "lucide-react";
-import { api, ExperienceMode, TimeRange } from "./api";
+import { api, TimeRange } from "./api";
 import { LoadingSkeleton, StatusBadge } from "./components/DesignSystem";
+import { useTheme } from "./theme/ThemeContext";
+import { THEMES, ThemeId, ThemeSelection } from "./theme/themes";
+import { PRESETS, PresetId } from "./workspace/presets";
+import { t } from "./i18n/translations";
 
 const OverviewPage = lazy(() => import("./pages/OverviewPage"));
 const ActivityPage = lazy(() => import("./pages/ActivityPage"));
+const InvestigationPage = lazy(() => import("./pages/InvestigationPage"));
 const TrustSoftwarePage = lazy(() => import("./pages/TrustSoftwarePage"));
 const KnowledgeGraphPage = lazy(() => import("./pages/KnowledgeGraphPage"));
 const TemporalTracePage = lazy(() => import("./pages/TemporalTracePage"));
 const DevOpsLogsPage = lazy(() => import("./pages/DevOpsLogsPage"));
 const LabInboxPage = lazy(() => import("./pages/LabInboxPage"));
 const AgentsAdminPage = lazy(() => import("./pages/AgentsAdminPage"));
+const AppearanceStudioPage = lazy(() => import("./pages/AppearanceStudioPage"));
 
-const NAV = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard, modes: ["personal", "developer", "admin"] },
-  { id: "activity", label: "Live Activity", icon: Activity, modes: ["personal", "developer", "admin"] },
-  { id: "trust", label: "Trust & Software", icon: ShieldCheck, modes: ["personal", "developer", "admin"] },
-  { id: "graph", label: "Knowledge Graph", icon: Network, modes: ["developer", "admin", "personal"] },
-  { id: "traces", label: "Temporal & Traces", icon: GitBranch, modes: ["developer", "admin", "personal"] },
-  { id: "logs", label: "Logs & AI Metrics", icon: Terminal, modes: ["developer", "admin"] },
-  { id: "lab", label: "Lab & Inbox", icon: FlaskConical, modes: ["personal", "developer", "admin"] },
-  { id: "admin", label: "Agents & Admin", icon: Users, modes: ["admin", "developer"] },
+interface NavItem {
+  id: string;
+  labelKey: string;
+  group: "monitor" | "investigate" | "intelligence" | "govern";
+  icon: any;
+  presets: PresetId[];
+}
+
+const NAV: NavItem[] = [
+  { id: "overview", labelKey: "nav.overview", group: "monitor", icon: LayoutDashboard, presets: ["personal", "developer", "admin", "research"] },
+  { id: "activity", labelKey: "nav.activity", group: "monitor", icon: Activity, presets: ["personal", "developer", "admin", "research"] },
+  { id: "investigation", labelKey: "nav.investigation", group: "investigate", icon: SearchCode, presets: ["personal", "developer", "admin", "research"] },
+  { id: "traces", labelKey: "nav.traces", group: "investigate", icon: GitBranch, presets: ["developer", "admin", "research", "personal"] },
+  { id: "logs", labelKey: "nav.logs", group: "investigate", icon: Terminal, presets: ["developer", "admin", "research"] },
+  { id: "trust", labelKey: "nav.trust", group: "intelligence", icon: ShieldCheck, presets: ["personal", "developer", "admin", "research"] },
+  { id: "graph", labelKey: "nav.graph", group: "intelligence", icon: Network, presets: ["developer", "admin", "research", "personal"] },
+  { id: "lab", labelKey: "nav.lab", group: "intelligence", icon: FlaskConical, presets: ["personal", "developer", "admin", "research"] },
+  { id: "admin", labelKey: "nav.admin", group: "govern", icon: Users, presets: ["admin", "developer", "research"] },
+  { id: "appearance", labelKey: "nav.appearance", group: "govern", icon: Palette, presets: ["personal", "developer", "admin", "research"] },
 ];
 
 export default function App() {
-  const [tab, setTab] = useState("overview");
-  const [mode, setMode] = useState<ExperienceMode>("developer");
-  const [timeRange, setTimeRange] = useState<TimeRange>("1h");
-  const [dark, setDark] = useState(true);
+  const { prefs, tokens, updatePrefs } = useTheme();
+  const [tab, setTab] = useState<string>(() => {
+    const h = window.location.hash.replace(/^#/, "");
+    const params = new URLSearchParams(h);
+    return params.get("tab") || "overview";
+  });
+  const [preset, setPreset] = useState<PresetId>("developer");
+  const [timeRange, setTimeRange] = useState<TimeRange>(PRESETS.developer.defaultTimeRange);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [traceId, setTraceId] = useState<string | undefined>(undefined);
+  const [eventId, setEventId] = useState<string | undefined>(undefined);
+  const [graphQuery, setGraphQuery] = useState<string | undefined>(undefined);
   const [health, setHealth] = useState<any>(null);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-  }, [dark]);
 
   useEffect(() => {
     api.knowledgeHealth().then(setHealth).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const onPop = () => {
+      const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const nextTab = params.get("tab");
+      if (nextTab) setTab(nextTab);
+      const nextEv = params.get("event");
+      if (nextEv) setEventId(nextEv);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const navigate = (nextTab: string, nextEventId?: string) => {
+    setTab(nextTab);
+    if (nextEventId) setEventId(nextEventId);
+    const params = new URLSearchParams();
+    params.set("tab", nextTab);
+    if (nextEventId) params.set("event", nextEventId);
+    window.history.pushState(null, "", `#${params.toString()}`);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,47 +109,57 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const visibleNav = NAV.filter((n) => n.presets.includes(preset));
+
   return (
-    <div className="flex min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="flex min-h-screen bg-[var(--bg-app)] text-[var(--text-primary)]">
       {/* Persistent Sidebar */}
-      <aside className="hidden w-60 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 md:flex">
-        <div className="flex items-center gap-2.5 px-2 pb-4 border-b border-[var(--border-subtle)]">
-          <Cpu className="h-6 w-6 text-teal-500" />
-          <div>
-            <div className="text-sm font-bold tracking-tight">MIRA Hub 2.0</div>
-            <div className="text-[11px] text-[var(--text-muted)]">v0.8.0-beta.3</div>
-          </div>
+      <aside className={`hidden flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] p-3 md:flex transition-all ${prefs.sidebarCollapsed ? "w-16" : "w-60"}`}>
+        <div className="flex items-center gap-2.5 px-2 pb-3 border-b border-[var(--border-subtle)]">
+          <Cpu className="h-6 w-6 shrink-0" style={{ color: "var(--accent)" }} aria-hidden="true" />
+          {!prefs.sidebarCollapsed && (
+            <div>
+              <div className="text-sm font-bold tracking-tight">{t(prefs.locale, "app.title")}</div>
+              <div className="text-[11px] text-[var(--text-muted)]">{t(prefs.locale, "app.version")}</div>
+            </div>
+          )}
         </div>
-        <nav aria-label="Primary navigation" className="mt-4 flex-1 space-y-1">
-          {NAV.filter((n) => n.modes.includes(mode)).map((item) => {
+        <nav aria-label="Primary navigation" className="mt-3 flex-1 space-y-1">
+          {visibleNav.map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
+            const label = t(prefs.locale, item.labelKey);
             return (
               <button
                 key={item.id}
-                onClick={() => setTab(item.id)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
-                  active ? "bg-teal-500/15 text-teal-400" : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                onClick={() => navigate(item.id)}
+                title={label}
+                aria-current={active ? "page" : undefined}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                  active ? "bg-[var(--selection-bg)] text-[var(--text-primary)]" : "text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 }`}
+                style={active ? { color: "var(--accent)" } : undefined}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
-                {item.label}
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!prefs.sidebarCollapsed && <span className="truncate">{label}</span>}
               </button>
             );
           })}
         </nav>
-        <div className="mt-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[11px] space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--text-muted)]">E5 Status</span>
-            <StatusBadge status={health?.e5_status === "ready" ? "READY" : "DEGRADED"} />
+        {!prefs.sidebarCollapsed && (
+          <div className="mt-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[11px] space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[var(--text-muted)]">E5 Status</span>
+              <StatusBadge status={health?.e5_status === "ready" ? "READY" : "DEGRADED"} />
+            </div>
+            <div className="text-[var(--text-muted)]">KB rev: {health?.knowledge_revision ?? 0}</div>
           </div>
-          <div className="text-[var(--text-muted)]">KB rev: {health?.knowledge_revision ?? 0}</div>
-        </div>
+        )}
       </aside>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-3">
+      <div className="flex flex-1 flex-col min-w-0">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
           <div className="flex items-center gap-2">
             <button
               onClick={() => setMobileNavOpen((v) => !v)}
@@ -123,25 +172,31 @@ export default function App() {
               onClick={() => setCmdOpen(true)}
               className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
-              <Command className="h-3.5 w-3.5" /> Jump to workspace... <kbd className="rounded bg-black/20 px-1 text-[10px]">⌘K</kbd>
+              <Command className="h-3.5 w-3.5" aria-hidden="true" /> {t(prefs.locale, "app.jump")}{" "}
+              <kbd className="rounded border border-[var(--border-subtle)] px-1 text-[10px]">⌘K</kbd>
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as ExperienceMode)}
-              aria-label="Experience mode"
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 font-medium"
+              value={preset}
+              onChange={(e) => {
+                const next = e.target.value as PresetId;
+                setPreset(next);
+                setTimeRange(PRESETS[next].defaultTimeRange);
+              }}
+              aria-label="Workspace preset"
+              className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2.5 py-1.5 font-medium"
             >
-              <option value="personal">Personal Mode</option>
-              <option value="developer">Developer Mode</option>
-              <option value="admin">Administrator Mode</option>
+              <option value="personal">{t(prefs.locale, "preset.personal")}</option>
+              <option value="developer">{t(prefs.locale, "preset.developer")}</option>
+              <option value="admin">{t(prefs.locale, "preset.admin")}</option>
+              <option value="research">{t(prefs.locale, "preset.research")}</option>
             </select>
             <select
               value={timeRange}
               onChange={(e) => setTimeRange(e.target.value as TimeRange)}
               aria-label="Time range"
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5"
+              className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2.5 py-1.5"
             >
               <option value="15m">Last 15m</option>
               <option value="1h">Last 1h</option>
@@ -149,31 +204,46 @@ export default function App() {
               <option value="7d">Last 7d</option>
               <option value="30d">Last 30d</option>
             </select>
-            <button
-              onClick={() => setDark((d) => !d)}
-              aria-label="Toggle color theme"
-              className="rounded-lg border border-[var(--border-subtle)] p-1.5 hover:bg-[var(--bg-elevated)]"
+            <select
+              value={prefs.theme}
+              onChange={(e) => updatePrefs({ theme: e.target.value as ThemeSelection })}
+              aria-label="Color theme"
+              className="rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2.5 py-1.5"
             >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              <option value="system">System</option>
+              {(Object.keys(THEMES) as ThemeId[]).map((tid) => (
+                <option key={tid} value={tid}>
+                  {THEMES[tid].name}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={() => navigate("appearance")}
+              aria-label="Open Appearance Studio"
+              title={tokens.name}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 hover:border-[var(--accent)]"
+            >
+              <Palette className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         </header>
 
         {mobileNavOpen && (
-          <nav aria-label="Mobile navigation" className="border-b border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 md:hidden">
+          <nav aria-label="Mobile navigation" className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 md:hidden">
             <div className="grid grid-cols-2 gap-1.5">
-              {NAV.filter((n) => n.modes.includes(mode)).map((item) => (
+              {visibleNav.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => {
-                    setTab(item.id);
+                    navigate(item.id);
                     setMobileNavOpen(false);
                   }}
                   className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
-                    tab === item.id ? "bg-teal-500/15 text-teal-400" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                    tab === item.id ? "bg-[var(--selection-bg)]" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
                   }`}
+                  style={tab === item.id ? { color: "var(--accent)" } : undefined}
                 >
-                  <item.icon className="h-3.5 w-3.5" /> {item.label}
+                  <item.icon className="h-3.5 w-3.5" aria-hidden="true" /> {t(prefs.locale, item.labelKey)}
                 </button>
               ))}
             </div>
@@ -182,21 +252,32 @@ export default function App() {
 
         <main className="flex-1 p-5">
           <Suspense fallback={<LoadingSkeleton rows={6} />}>
-            {tab === "overview" && <OverviewPage mode={mode} timeRange={timeRange} onNavigate={setTab} />}
+            {tab === "overview" && <OverviewPage preset={preset} timeRange={timeRange} onNavigate={navigate} />}
             {tab === "activity" && (
               <ActivityPage
                 onOpenTrace={(fid) => {
                   setTraceId(fid);
-                  setTab("traces");
+                  setEventId(fid);
+                  navigate("investigation", fid);
+                }}
+              />
+            )}
+            {tab === "investigation" && (
+              <InvestigationPage
+                initialEventId={eventId}
+                onNavigateGraph={(q) => {
+                  setGraphQuery(q);
+                  navigate("graph");
                 }}
               />
             )}
             {tab === "trust" && <TrustSoftwarePage />}
-            {tab === "graph" && <KnowledgeGraphPage />}
+            {tab === "graph" && <KnowledgeGraphPage initialQuery={graphQuery} />}
             {tab === "traces" && <TemporalTracePage initialTraceId={traceId} />}
             {tab === "logs" && <DevOpsLogsPage />}
             {tab === "lab" && <LabInboxPage />}
             {tab === "admin" && <AgentsAdminPage />}
+            {tab === "appearance" && <AppearanceStudioPage />}
           </Suspense>
         </main>
       </div>
@@ -204,19 +285,19 @@ export default function App() {
       {/* Command Palette */}
       {cmdOpen && (
         <div role="dialog" aria-modal="true" aria-label="Command palette" className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24" onClick={() => setCmdOpen(false)}>
-          <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Navigate Workspace</div>
             <div className="space-y-1">
               {NAV.map((n) => (
                 <button
                   key={n.id}
                   onClick={() => {
-                    setTab(n.id);
+                    navigate(n.id);
                     setCmdOpen(false);
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs hover:bg-[var(--bg-elevated)]"
                 >
-                  <n.icon className="h-4 w-4 text-teal-400" /> {n.label}
+                  <n.icon className="h-4 w-4" style={{ color: "var(--accent)" }} aria-hidden="true" /> {t(prefs.locale, n.labelKey)}
                 </button>
               ))}
             </div>

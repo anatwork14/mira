@@ -2,12 +2,19 @@ import React, { useEffect, useRef, useState } from "react";
 import cytoscape from "cytoscape";
 import { api } from "../api";
 import { EmptyState, ErrorBanner, StatusBadge } from "../components/DesignSystem";
+import { useTheme } from "../theme/ThemeContext";
 
-export default function KnowledgeGraphPage() {
+function shortLabel(raw: string): string {
+  if (!raw) return "";
+  return raw.length > 28 ? `${raw.slice(0, 25)}...` : raw;
+}
+
+export default function KnowledgeGraphPage({ initialQuery }: { initialQuery?: string }) {
+  const { tokens } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const cyRef = useRef<cytoscape.Core | null>(null);
   const [graph, setGraph] = useState<any>(null);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery || "");
   const [selectedEdge, setSelectedEdge] = useState<any>(null);
   const [err, setErr] = useState("");
 
@@ -22,15 +29,52 @@ export default function KnowledgeGraphPage() {
   };
 
   useEffect(() => {
-    loadGraph({});
-  }, []);
+    loadGraph(initialQuery ? { q: initialQuery } : {});
+  }, [initialQuery]);
+
+  const buildCyStyle = (): cytoscape.StylesheetJson => [
+    {
+      selector: "node",
+      style: {
+        "background-color": tokens.graphNodeProduct,
+        label: "data(shortLabel)",
+        color: tokens.textPrimary,
+        "font-size": 10,
+        "text-valign": "bottom",
+        "text-margin-y": 4,
+        width: 24,
+        height: 24,
+      },
+    },
+    {
+      selector: 'node[kind="publisher"]',
+      style: { "background-color": tokens.graphNodePublisher },
+    },
+    {
+      selector: 'node[kind="url"]',
+      style: { "background-color": tokens.graphNodeUrl },
+    },
+    {
+      selector: "edge",
+      style: {
+        width: 1.5,
+        "line-color": tokens.graphEdge,
+        "target-arrow-color": tokens.graphEdge,
+        "target-arrow-shape": "triangle",
+        "curve-style": "bezier",
+        label: "data(relation)",
+        "font-size": 8,
+        color: tokens.textMuted,
+      },
+    },
+  ];
 
   useEffect(() => {
     if (!containerRef.current || !graph) return;
     if (cyRef.current) cyRef.current.destroy();
     const elements = [
       ...(graph.nodes || []).map((n: any) => ({
-        data: { id: n.id, label: n.label, kind: n.kind },
+        data: { id: n.id, label: n.label, shortLabel: shortLabel(n.label), kind: n.kind },
       })),
       ...(graph.edges || []).map((e: any, idx: number) => ({
         data: { id: `e-${idx}`, source: e.source, target: e.target, relation: e.relation, raw: e },
@@ -39,42 +83,7 @@ export default function KnowledgeGraphPage() {
     const cy = cytoscape({
       container: containerRef.current,
       elements,
-      style: [
-        {
-          selector: "node",
-          style: {
-            "background-color": "#0d9488",
-            label: "data(label)",
-            color: "#e2e8f0",
-            "font-size": 10,
-            "text-valign": "bottom",
-            "text-margin-y": 4,
-            width: 24,
-            height: 24,
-          },
-        },
-        {
-          selector: 'node[kind="publisher"]',
-          style: { "background-color": "#6366f1" },
-        },
-        {
-          selector: 'node[kind="url"]',
-          style: { "background-color": "#10b981" },
-        },
-        {
-          selector: "edge",
-          style: {
-            width: 1.5,
-            "line-color": "#475569",
-            "target-arrow-color": "#475569",
-            "target-arrow-shape": "triangle",
-            "curve-style": "bezier",
-            label: "data(relation)",
-            "font-size": 8,
-            color: "#94a3b8",
-          },
-        },
-      ],
+      style: buildCyStyle(),
       layout: { name: "cose", animate: false },
     });
     cy.on("tap", "node", (evt) => {
@@ -87,6 +96,12 @@ export default function KnowledgeGraphPage() {
     cyRef.current = cy;
     return () => cy.destroy();
   }, [graph]);
+
+  useEffect(() => {
+    if (cyRef.current) {
+      cyRef.current.style(buildCyStyle());
+    }
+  }, [tokens]);
 
   return (
     <div className="space-y-4">

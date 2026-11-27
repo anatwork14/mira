@@ -1,40 +1,87 @@
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-elevated: #f1f5f9;
-  --text-primary: #0f172a;
-  --text-muted: #475569;
-  --border-subtle: #cbd5e1;
-  --accent-teal: #0d9488;
+  --bg-primary: #060b16;
+  --bg-app: #060b16;
+  --bg-sidebar: #0a1122;
+  --bg-card: #0f172a;
+  --bg-surface: #0f172a;
+  --bg-elevated: #182238;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --accent: #14b8a6;
+  --accent-teal: #14b8a6;
+  --accent-hover: #2dd4bf;
+  --accent-contrast: #042f2e;
+  --selection-bg: rgba(20, 184, 166, 0.16);
+  --focus-ring: #2dd4bf;
+  --disabled-bg: #1e293b;
+  --disabled-text: #64748b;
+  --input-bg: #0b1324;
+  --input-border: #334155;
+  --tooltip-bg: #0f172a;
+  --tooltip-text: #f8fafc;
+  --status-good: #34d399;
+  --status-good-bg: rgba(16, 185, 129, 0.16);
+  --status-warn: #fbbf24;
+  --status-warn-bg: rgba(245, 158, 11, 0.16);
+  --status-danger: #fb7185;
+  --status-danger-bg: rgba(244, 63, 94, 0.16);
+  --status-neutral: #94a3b8;
+  --status-neutral-bg: rgba(148, 163, 184, 0.16);
+  --card-pad: 1rem;
+  --section-gap: 1.25rem;
 }
 
-html.dark {
-  --bg-primary: #070d19;
-  --bg-card: #0f172a;
-  --bg-elevated: #1e293b;
-  --text-primary: #f1f5f9;
-  --text-muted: #94a3b8;
-  --border-subtle: #1e293b;
-  --accent-teal: #14b8a6;
+[data-density="compact"] {
+  --card-pad: 0.65rem;
+  --section-gap: 0.75rem;
+}
+
+[data-density="comfortable"] {
+  --card-pad: 1rem;
+  --section-gap: 1.25rem;
+}
+
+[data-density="spacious"] {
+  --card-pad: 1.35rem;
+  --section-gap: 1.75rem;
 }
 
 body {
-  background-color: var(--bg-primary);
+  background-color: var(--bg-app);
   color: var(--text-primary);
   font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   margin: 0;
 }
 
 *:focus-visible {
-  outline: 2px solid var(--accent-teal);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  * {
+    forced-color-adjust: auto;
+  }
+  button, select, input, textarea {
+    border: 1px solid ButtonText !important;
   }
 }
