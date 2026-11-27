@@ -149,107 +149,20 @@ class StorageLifecycleManager:
         revoked_ids: Iterable[str],
         ts: int,
     ) -> dict[str, Any]:
-        # Preserve live terminal/revoked states from existing dest DB before restore
-        live_revoked_tasks: set[str] = set(revoked_ids)
-        live_revoked_evidence: set[str] = set(revoked_ids)
+        # If dest already exists, restore inside a single SQLite BEGIN EXCLUSIVE transaction
+        # on dest using ATTACH DATABASE so ALL concurrent normal writers (TaskLifecycleManager,
+        # KnowledgeStore) are blocked at the SQLite engine level until COMMIT.
         if dest.exists():
-            live_conn = sqlite3.connect(str(dest), timeout=5.0)
-            try:
-                live_tables = {
-                    r[0]
-                    for r in live_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-                }
-                if "task_manifests" in live_tables:
-                    for (tid,) in live_conn.execute(
-                        "SELECT task_id FROM task_manifests WHERE state IN ('REVOKED', 'EXPIRED', 'COMPLETED', 'FAILED')"
-                    ).fetchall():
-                        live_revoked_tasks.add(tid)
-                if "revoked_evidence" in live_tables:
-                    for (eid,) in live_conn.execute("SELECT id FROM revoked_evidence").fetchall():
-                        live_revoked_evidence.add(eid)
-            finally:
-                live_conn.close()
+            return self._restore_in_exclusive_tx(backup_file, dest, revoked_ids=revoked_ids, ts=ts)
 
-        # P1 #2: Stage restore + sanitization in an isolated temp DB BEFORE atomic os.replace()
+        # Fresh destination (no concurrent live writers): stage -> sanitize -> atomic os.replace
         staging = dest.parent / f".{dest.name}.restore-{uuid.uuid4().hex[:12]}.tmp"
         src_conn = sqlite3.connect(str(backup_file), timeout=5.0)
         dst_conn = sqlite3.connect(str(staging), timeout=5.0)
         dst_conn.row_factory = sqlite3.Row
         try:
             src_conn.backup(dst_conn)
-            purged = 0
-            tables = {
-                r[0]
-                for r in dst_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
-            }
-            if "task_manifests" in tables:
-                cols = {r[1] for r in dst_conn.execute("PRAGMA table_info(task_manifests)").fetchall()}
-                has_json = "manifest_json" in cols
-                has_parent = "parent_task_id" in cols
-
-                if has_parent and live_revoked_tasks:
-                    q = list(live_revoked_tasks)
-                    while q:
-                        pid = q.pop(0)
-                        for (cid,) in dst_conn.execute(
-                            "SELECT task_id FROM task_manifests WHERE parent_task_id = ?", (pid,)
-                        ).fetchall():
-                            if cid not in live_revoked_tasks:
-                                live_revoked_tasks.add(cid)
-                                q.append(cid)
-
-                rows = dst_conn.execute("SELECT * FROM task_manifests").fetchall()
-                for r in rows:
-                    tid = r["task_id"]
-                    new_state = None
-                    if tid in live_revoked_tasks:
-                        new_state = "REVOKED"
-                    elif r["expires_at"] <= ts and r["state"] in ("CREATED", "ACTIVE"):
-                        new_state = "EXPIRED"
-                    if new_state and new_state != r["state"]:
-                        if has_json and r["manifest_json"]:
-                            mf_obj = json.loads(r["manifest_json"])
-                            mf_obj["state"] = new_state
-                            dst_conn.execute(
-                                "UPDATE task_manifests SET state = ?, manifest_json = ? WHERE task_id = ?",
-                                (new_state, json.dumps(mf_obj, sort_keys=True), tid),
-                            )
-                        else:
-                            dst_conn.execute(
-                                "UPDATE task_manifests SET state = ? WHERE task_id = ?",
-                                (new_state, tid),
-                            )
-                        purged += 1
-
-            # P1 #1: Merge durable evidence revocation tombstones respecting KnowledgeStore schema (revoked_at)
-            if "evidence" in tables or "revoked_evidence" in tables or live_revoked_evidence:
-                if "evidence" in tables or "revoked_evidence" in tables:
-                    dst_conn.execute(
-                        "CREATE TABLE IF NOT EXISTS revoked_evidence (id TEXT PRIMARY KEY, revoked_at INTEGER NOT NULL DEFAULT 0)"
-                    )
-                    rev_cols = {
-                        r[1] for r in dst_conn.execute("PRAGMA table_info(revoked_evidence)").fetchall()
-                    }
-                    for rid in live_revoked_evidence:
-                        if "revoked_at" in rev_cols:
-                            dst_conn.execute(
-                                "INSERT OR IGNORE INTO revoked_evidence (id, revoked_at) VALUES (?, ?)",
-                                (rid, ts),
-                            )
-                        else:
-                            dst_conn.execute(
-                                "INSERT OR IGNORE INTO revoked_evidence (id) VALUES (?)",
-                                (rid,),
-                            )
-                if "evidence" in tables:
-                    purged += dst_conn.execute("DELETE FROM evidence WHERE expires_at <= ?", (ts,)).rowcount
-                    for rid in live_revoked_evidence:
-                        purged += dst_conn.execute("DELETE FROM evidence WHERE id = ?", (rid,)).rowcount
-                if "evidence_fts" in tables:
-                    for rid in live_revoked_evidence:
-                        dst_conn.execute("DELETE FROM evidence_fts WHERE id = ?", (rid,))
-            if "obs_events" in tables:
-                purged += dst_conn.execute("DELETE FROM obs_events WHERE expires_at <= ?", (ts,)).rowcount
+            purged = self._sanitize_conn(dst_conn, set(revoked_ids), set(revoked_ids), ts)
             dst_conn.commit()
             dst_conn.execute("PRAGMA journal_mode=WAL;")
             dst_conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
@@ -262,10 +175,152 @@ class StorageLifecycleManager:
             dst_conn.close()
             src_conn.close()
 
-        # Atomically replace dest only after full sanitization is complete
         for suffix in ("-wal", "-shm"):
-            Path(str(dest) + suffix).unlink(missing_ok=True)
             Path(str(staging) + suffix).unlink(missing_ok=True)
         os.replace(staging, dest)
-
         return {"restored": True, "dest": str(dest), "purged_revoked_or_expired": purged}
+
+    def _restore_in_exclusive_tx(
+        self,
+        backup_file: Path,
+        dest: Path,
+        *,
+        revoked_ids: Iterable[str],
+        ts: int,
+    ) -> dict[str, Any]:
+        conn = sqlite3.connect(str(dest), timeout=10.0, isolation_level=None)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("ATTACH DATABASE ? AS staged", (str(backup_file),))
+            conn.execute("BEGIN EXCLUSIVE")
+            try:
+                live_revoked_tasks: set[str] = set(revoked_ids)
+                live_revoked_evidence: set[str] = set(revoked_ids)
+                main_tables = {
+                    r[0]
+                    for r in conn.execute("SELECT name FROM main.sqlite_master WHERE type='table'").fetchall()
+                }
+                if "task_manifests" in main_tables:
+                    for (tid,) in conn.execute(
+                        "SELECT task_id FROM main.task_manifests WHERE state IN ('REVOKED', 'EXPIRED', 'COMPLETED', 'FAILED')"
+                    ).fetchall():
+                        live_revoked_tasks.add(tid)
+                if "revoked_evidence" in main_tables:
+                    for (eid,) in conn.execute("SELECT id FROM main.revoked_evidence").fetchall():
+                        live_revoked_evidence.add(eid)
+
+                staged_tables = [
+                    r[0]
+                    for r in conn.execute(
+                        "SELECT name FROM staged.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+                    ).fetchall()
+                ]
+                # Skip FTS5 shadow tables; rebuild evidence_fts from evidence after copy
+                fts_shadows = {t for t in staged_tables if t.startswith("evidence_fts_")}
+                for tbl in staged_tables:
+                    if tbl in fts_shadows or tbl == "evidence_fts":
+                        continue
+                    if tbl not in main_tables:
+                        ddl = conn.execute(
+                            "SELECT sql FROM staged.sqlite_master WHERE type='table' AND name=?", (tbl,)
+                        ).fetchone()[0]
+                        conn.execute(ddl)
+                    conn.execute(f'DELETE FROM main."{tbl}"')
+                    conn.execute(f'INSERT INTO main."{tbl}" SELECT * FROM staged."{tbl}"')
+
+                if "evidence_fts" in main_tables and "evidence" in staged_tables:
+                    conn.execute("DELETE FROM main.evidence_fts")
+                    conn.execute("INSERT INTO main.evidence_fts (id, text) SELECT id, text FROM main.evidence")
+
+                purged = self._sanitize_conn(conn, live_revoked_tasks, live_revoked_evidence, ts)
+                conn.execute("COMMIT")
+            except Exception:
+                if conn.in_transaction:
+                    conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.execute("DETACH DATABASE staged")
+        finally:
+            conn.close()
+        return {"restored": True, "dest": str(dest), "purged_revoked_or_expired": purged}
+
+    @staticmethod
+    def _sanitize_conn(
+        dst_conn: sqlite3.Connection,
+        live_revoked_tasks: set[str],
+        live_revoked_evidence: set[str],
+        ts: int,
+    ) -> int:
+        purged = 0
+        tables = {
+            r[0]
+            for r in dst_conn.execute("SELECT name FROM main.sqlite_master WHERE type='table'").fetchall()
+        }
+        if "task_manifests" in tables:
+            cols = {r[1] for r in dst_conn.execute("PRAGMA main.table_info(task_manifests)").fetchall()}
+            has_json = "manifest_json" in cols
+            has_parent = "parent_task_id" in cols
+
+            if has_parent and live_revoked_tasks:
+                q = list(live_revoked_tasks)
+                while q:
+                    pid = q.pop(0)
+                    for (cid,) in dst_conn.execute(
+                        "SELECT task_id FROM main.task_manifests WHERE parent_task_id = ?", (pid,)
+                    ).fetchall():
+                        if cid not in live_revoked_tasks:
+                            live_revoked_tasks.add(cid)
+                            q.append(cid)
+
+            rows = dst_conn.execute("SELECT * FROM main.task_manifests").fetchall()
+            for r in rows:
+                tid = r["task_id"]
+                new_state = None
+                if tid in live_revoked_tasks:
+                    new_state = "REVOKED"
+                elif r["expires_at"] <= ts and r["state"] in ("CREATED", "ACTIVE"):
+                    new_state = "EXPIRED"
+                if new_state and new_state != r["state"]:
+                    if has_json and r["manifest_json"]:
+                        mf_obj = json.loads(r["manifest_json"])
+                        mf_obj["state"] = new_state
+                        dst_conn.execute(
+                            "UPDATE main.task_manifests SET state = ?, manifest_json = ? WHERE task_id = ?",
+                            (new_state, json.dumps(mf_obj, sort_keys=True), tid),
+                        )
+                    else:
+                        dst_conn.execute(
+                            "UPDATE main.task_manifests SET state = ? WHERE task_id = ?",
+                            (new_state, tid),
+                        )
+                    purged += 1
+
+        if "evidence" in tables or "revoked_evidence" in tables or live_revoked_evidence:
+            if "evidence" in tables or "revoked_evidence" in tables:
+                dst_conn.execute(
+                    "CREATE TABLE IF NOT EXISTS main.revoked_evidence (id TEXT PRIMARY KEY, revoked_at INTEGER NOT NULL DEFAULT 0)"
+                )
+                rev_cols = {
+                    r[1] for r in dst_conn.execute("PRAGMA main.table_info(revoked_evidence)").fetchall()
+                }
+                for rid in live_revoked_evidence:
+                    if "revoked_at" in rev_cols:
+                        dst_conn.execute(
+                            "INSERT OR IGNORE INTO main.revoked_evidence (id, revoked_at) VALUES (?, ?)",
+                            (rid, ts),
+                        )
+                    else:
+                        dst_conn.execute(
+                            "INSERT OR IGNORE INTO main.revoked_evidence (id) VALUES (?)",
+                            (rid,),
+                        )
+            if "evidence" in tables:
+                purged += dst_conn.execute("DELETE FROM main.evidence WHERE expires_at <= ?", (ts,)).rowcount
+                for rid in live_revoked_evidence:
+                    purged += dst_conn.execute("DELETE FROM main.evidence WHERE id = ?", (rid,)).rowcount
+            if "evidence_fts" in tables:
+                for rid in live_revoked_evidence:
+                    dst_conn.execute("DELETE FROM main.evidence_fts WHERE id = ?", (rid,))
+        if "obs_events" in tables:
+            purged += dst_conn.execute("DELETE FROM main.obs_events WHERE expires_at <= ?", (ts,)).rowcount
+        return purged

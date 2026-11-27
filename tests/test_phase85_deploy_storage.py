@@ -225,3 +225,38 @@ def test_h07_restore_preserves_live_revocations_and_updates_manifest_json(tmp_pa
     res_search = kb3.search("", keys=["domain:bad.example"], scope="demo", mode="exact", now=2002)
     assert res_search["direct_matches"] == []
     kb3.close()
+
+    # Concurrent normal writer racing with restore_backup() MUST NOT lose a REVOKED transition
+    import concurrent.futures
+
+    conc_db = tmp_path / "conc_manifests.db"
+    with TaskLifecycleManager(conc_db, signing_secret="s") as lm:
+        lm.create_manifest(
+            TaskManifest(
+                manifest_id="mf-c", task_id="t-conc", agent_id="a1", owner_id="o1",
+                objective_summary="test", issued_at=1000, expires_at=5000,
+            ),
+            now=1000,
+        )
+        lm.transition_state("t-conc", TaskLifecycleState.ACTIVE, now=1001)
+    smgr.register_store(StorageBudget(data_class="manifests", db_path=conc_db))
+    conc_bk = tmp_path / "conc_bk"
+    smgr.create_backup("manifests", conc_bk)
+
+    def revoke_worker() -> None:
+        with TaskLifecycleManager(conc_db, signing_secret="s") as lm:
+            lm.transition_state("t-conc", TaskLifecycleState.REVOKED, now=1005)
+
+    def restore_worker() -> None:
+        smgr.restore_backup(conc_bk / "manifests_backup.meta.json", conc_db, now=1010)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        f1 = ex.submit(revoke_worker)
+        f2 = ex.submit(restore_worker)
+        f1.result()
+        f2.result()
+
+    with TaskLifecycleManager(conc_db, signing_secret="s") as lm:
+        final = lm.get_manifest("t-conc", now=1015)
+        assert final is not None
+        assert final.state == TaskLifecycleState.REVOKED
