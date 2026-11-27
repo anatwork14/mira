@@ -1,31 +1,42 @@
 {
   "version": "0.8.0-beta.1",
-  "arch": "arm64",
+  "namespace": "khanhan14",
+  "arch": "linux/arm64",
   "images": [
     {
-      "image": "mira-proxy:0.8.0-beta.1",
-      "id": "sha256:1b5104a55770e824910316bcf23da93592d0c8f6ef75f2aab383c673f56edc6d",
-      "uncompressed_bytes": 264499300
+      "service": "mira-proxy",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-proxy",
+      "tag": "0.8.0-beta.1",
+      "digest": "sha256:e10f942900152dec17d2afb73383a82a26013130f5796d4b5f6fac7993e58d96",
+      "uncompressed_bytes": 264507922
     },
     {
-      "image": "mira-dashboard:0.8.0-beta.1",
-      "id": "sha256:194e5bcb5de4731a236aa6d5d9f3016459af5cca0ca16349ff2781df9c71c517",
-      "uncompressed_bytes": 177096779
+      "service": "mira-dashboard",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-dashboard",
+      "tag": "0.8.0-beta.1",
+      "digest": "sha256:b7c5b268d94e3c699808833f2ddf4b129ee0c1bf88924522830858e5ab8365ee",
+      "uncompressed_bytes": 177105401
     },
     {
-      "image": "mira-embedding:0.8.0-beta.1",
-      "id": "sha256:eed3aa22f938a900d53a19738797efabb69e4f8e180a7a2b1139add7efa2ff17",
-      "uncompressed_bytes": 397095471
+      "service": "mira-embedding",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-embedding",
+      "tag": "0.8.0-beta.1",
+      "digest": "sha256:0cc66583318b80628accd47fec53cbfb058f3e4f184320f3e9eb3d6518a25134",
+      "uncompressed_bytes": 397104093
     },
     {
-      "image": "mira-demo-target:0.8.0-beta.1",
-      "id": "sha256:a3154959a0becd3801a5d7ecf3226171906e9bd3881578ceec486e5d0b05e683",
-      "uncompressed_bytes": 150247215
+      "service": "mira-demo-target",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-demo-target",
+      "tag": "0.8.0-beta.1",
+      "digest": "sha256:13bdcc72a63e2937f7596099854bbd1ace47ac8f630aadbeea0f08e046857a97",
+      "uncompressed_bytes": 150248284
     },
     {
-      "image": "mira-demo-client:0.8.0-beta.1",
-      "id": "sha256:5facd609e10b35e9d904b634e9823aaadfad64cb2d3fffc893f2479df2aa0b21",
-      "uncompressed_bytes": 150240964
+      "service": "mira-demo-client",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-demo-client",
+      "tag": "0.8.0-beta.1",
+      "digest": "sha256:9d0ea99dac505060a2be858ba2a6f66cccbf23d65153880d05b8a83cc3c8defe",
+      "uncompressed_bytes": 150242033
     }
   ]
 }

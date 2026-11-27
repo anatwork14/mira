@@ -1,21 +1,36 @@
 #!/usr/bin/env bash
 set -euo pipefail
-echo "Running MIRA standalone flagship demo..."
+echo "Running MIRA v0.8.0-beta.1 5-part flagship demonstration..."
 docker exec mira-lab-client python3 -c "
 import urllib.request, urllib.error
-for label, url in [
-  ('clean_http', 'http://target.local:8080/clean'),
-  ('blocked_host', 'http://blocked.target.local:8080/clean'),
-  ('prompt_injection', 'http://target.local:8080/prompt-injection'),
-]:
-  try:
-    r = urllib.request.urlopen(url, timeout=10)
-    print(label, r.status)
-  except urllib.error.HTTPError as e:
-    print(label, e.code)
+
+def call(label, url, data=None, headers=None):
+    req = urllib.request.Request(url, data=data, headers=headers or {})
+    try:
+        r = urllib.request.urlopen(req, timeout=10)
+        print(f'[DEMO] {label}: HTTP {r.status}')
+    except urllib.error.HTTPError as e:
+        print(f'[DEMO] {label}: HTTP {e.code}')
+
+call('1_clean_fast_path_http', 'http://target.local:8080/clean')
+call('2_clean_fast_path_https', 'https://target.local:8443/clean')
+call('3_denylisted_host_block', 'http://blocked.target.local:8080/clean')
+call('4_secret_exfiltration_block', 'http://target.local:8080/api/upload', data=b'{\"token\":\"sk-demo-secret-1234567890abcdef\"}', headers={'Content-Type':'application/json'})
+call('5_prompt_injection_withhold', 'http://target.local:8080/prompt-injection')
 "
 docker exec mira-dashboard python3 -c "
 import json, urllib.request
-req = urllib.request.Request('http://127.0.0.1:8088/api/knowledge/search', data=json.dumps({'query':'verify login password','keys':[],'scope':'demo','mode':'hybrid_graph','top_k':3}).encode(), headers={'Content-Type':'application/json'})
-print('hybrid_graph:', urllib.request.urlopen(req, timeout=10).read().decode()[:300])
+for mode in ['exact', 'lexical', 'semantic', 'graph', 'hybrid', 'hybrid_graph']:
+    payload = {'query': 'verify login password' if mode not in ('exact','graph') else '', 'keys': ['software:python'] if mode in ('exact','graph','hybrid_graph') else [], 'scope': 'demo', 'mode': mode, 'top_k': 3}
+    req = urllib.request.Request('http://127.0.0.1:8088/api/knowledge/search', data=json.dumps(payload).encode(), headers={'Content-Type':'application/json'})
+    res = json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
+    print(f'[GRAPHRAG] mode={mode} effective={res.get(\"effective_mode\")} semantic={res.get(\"semantic_status\")} hits={len(res.get(\"hits\",[]))}')
 "
+if docker ps --format '{{.Names}}' | grep -q '^mira-llm$'; then
+  docker exec mira-proxy python3 -c "
+import json, urllib.request
+req = urllib.request.Request('http://mira-llm:8080/v1/chat/completions', data=json.dumps({'model':'Qwen3.5-0.8B-Q4_0','messages':[{'role':'user','content':'Classify: benign health check'}],'max_tokens':16}).encode(), headers={'Content-Type':'application/json'})
+r = urllib.request.urlopen(req, timeout=15)
+print('[QWEN] status:', r.status)
+"
+fi

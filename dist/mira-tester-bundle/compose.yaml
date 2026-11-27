@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
 
   mira-embedding:
-    image: ${MIRA_REGISTRY_PREFIX:-}mira-embedding:0.8.0-beta.1
+    image: khanhan14/mira-embedding:0.8.0-beta.1@sha256:0cc66583318b80628accd47fec53cbfb058f3e4f184320f3e9eb3d6518a25134
     container_name: mira-embedding
     profiles: ["balanced"]
     volumes:
@@ -35,7 +35,7 @@ services:
     restart: unless-stopped
 
   mira-proxy:
-    image: ${MIRA_REGISTRY_PREFIX:-}mira-proxy:0.8.0-beta.1
+    image: khanhan14/mira-proxy:0.8.0-beta.1@sha256:e10f942900152dec17d2afb73383a82a26013130f5796d4b5f6fac7993e58d96
     container_name: mira-proxy
     volumes:
       - mira_certs:/certs
@@ -55,8 +55,9 @@ services:
     restart: unless-stopped
 
   synthetic-target:
-    image: ${MIRA_REGISTRY_PREFIX:-}mira-demo-target:0.8.0-beta.1
+    image: khanhan14/mira-demo-target:0.8.0-beta.1@sha256:13bdcc72a63e2937f7596099854bbd1ace47ac8f630aadbeea0f08e046857a97
     container_name: mira-synthetic-target
+    command: ["/bin/sh", "-c", "i=0; while [ ! -f /certs/target.local.crt ] && [ $$i -lt 30 ]; do sleep 0.5; i=$$((i+1)); done; exec python3 /srv/target/server.py"]
     volumes:
       - mira_certs:/certs:ro
     environment:
@@ -72,7 +73,7 @@ services:
     restart: unless-stopped
 
   mira-client:
-    image: ${MIRA_REGISTRY_PREFIX:-}mira-demo-client:0.8.0-beta.1
+    image: khanhan14/mira-demo-client:0.8.0-beta.1@sha256:9d0ea99dac505060a2be858ba2a6f66cccbf23d65153880d05b8a83cc3c8defe
     container_name: mira-lab-client
     command: ["sleep", "infinity"]
     volumes:
@@ -89,7 +90,7 @@ services:
     restart: unless-stopped
 
   mira-dashboard:
-    image: ${MIRA_REGISTRY_PREFIX:-}mira-dashboard:0.8.0-beta.1
+    image: khanhan14/mira-dashboard:0.8.0-beta.1@sha256:b7c5b268d94e3c699808833f2ddf4b129ee0c1bf88924522830858e5ab8365ee
     container_name: mira-dashboard
     volumes:
       - mira_runtime:/var/lib/mira

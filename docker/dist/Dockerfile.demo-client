@@ -1,3 +1,5 @@
 FROM python:3.11-slim
 
+COPY LICENSE /LICENSE
+
 CMD ["sleep", "infinity"]

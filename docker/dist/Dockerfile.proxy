@@ -3,6 +3,7 @@ FROM mitmproxy/mitmproxy:10.4.2
 RUN pip install --no-cache-dir pydantic==2.10.6
 
 WORKDIR /app
+COPY LICENSE /app/LICENSE
 COPY mira /app/mira
 COPY docker/proxy/mitm_entry.py /app/docker/proxy/mitm_entry.py
 COPY docker/ca/generate_demo_ca.sh /app/docker/ca/generate_demo_ca.sh

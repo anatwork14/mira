@@ -1,6 +1,7 @@
 FROM python:3.11-slim
 
 WORKDIR /srv/target
+COPY LICENSE /srv/target/LICENSE
 COPY docker/target/server.py /srv/target/server.py
 
 EXPOSE 8080 8443

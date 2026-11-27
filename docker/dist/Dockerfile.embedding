@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir \
     pydantic==2.10.6
 
 WORKDIR /app
+COPY LICENSE /app/LICENSE
 COPY mira /app/mira
 
 ENV PYTHONPATH=/app \
