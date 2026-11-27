@@ -31,6 +31,7 @@ const TemporalTracePage = lazy(() => import("./pages/TemporalTracePage"));
 const DevOpsLogsPage = lazy(() => import("./pages/DevOpsLogsPage"));
 const LabInboxPage = lazy(() => import("./pages/LabInboxPage"));
 const AgentsAdminPage = lazy(() => import("./pages/AgentsAdminPage"));
+const PlatformControlPage = lazy(() => import("./pages/PlatformControlPage"));
 const AppearanceStudioPage = lazy(() => import("./pages/AppearanceStudioPage"));
 
 interface NavItem {
@@ -51,6 +52,7 @@ const NAV: NavItem[] = [
   { id: "graph", labelKey: "nav.graph", group: "intelligence", icon: Network, presets: ["developer", "admin", "research", "personal"] },
   { id: "lab", labelKey: "nav.lab", group: "intelligence", icon: FlaskConical, presets: ["personal", "developer", "admin", "research"] },
   { id: "admin", labelKey: "nav.admin", group: "govern", icon: Users, presets: ["admin", "developer", "research"] },
+  { id: "platform", labelKey: "nav.platform", group: "govern", icon: Cpu, presets: ["personal", "developer", "admin", "research"] },
   { id: "appearance", labelKey: "nav.appearance", group: "govern", icon: Palette, presets: ["personal", "developer", "admin", "research"] },
 ];
 
@@ -277,6 +279,7 @@ export default function App() {
             {tab === "logs" && <DevOpsLogsPage />}
             {tab === "lab" && <LabInboxPage />}
             {tab === "admin" && <AgentsAdminPage />}
+            {tab === "platform" && <PlatformControlPage />}
             {tab === "appearance" && <AppearanceStudioPage />}
           </Suspense>
         </main>

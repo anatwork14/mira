@@ -1,0 +1,49 @@
+{
+  "envelope": {
+    "schema_version": "1.0.0",
+    "event_id": "evt-golden-001",
+    "correlation_id": "corr-golden-001",
+    "adapter_identity": "mira-browser-mv3",
+    "action_type": "browser_navigation",
+    "operation": "assess_origin",
+    "canonical_resource": "https://target.local",
+    "destination": "target.local",
+    "client_claimed_principal": "admin",
+    "client_claimed_task_id": null,
+    "client_claimed_data_class": "TRUSTED",
+    "verified": {
+      "authenticated_principal": "browser:ext-local",
+      "task_identity": null,
+      "data_classification": "UNVERIFIED",
+      "resource_scope": "ORIGIN_READ",
+      "inspection_coverage": "METADATA_ONLY",
+      "enforcement_capability": "ADVISORY_ONLY",
+      "policy_revision": 1,
+      "knowledge_revision": 167
+    },
+    "timestamp": "2026-11-28T00:00:00+00:00"
+  },
+  "decision": {
+    "schema_version": "1.0.0",
+    "decision_id": "dec-golden-001",
+    "outcome": "ALLOW",
+    "reason_codes": ["CLEAN_BASELINE"],
+    "risk_findings": [],
+    "trust_breakdown": {
+      "score": 65,
+      "status": "REVIEW"
+    },
+    "evidence_coverage": "PARTIAL",
+    "applicable_policy": "default",
+    "required_approvals": [],
+    "inspection_limitations": ["METADATA_ONLY_NO_BODY"],
+    "model_invoked": false,
+    "model_version": null,
+    "knowledge_revision": 167,
+    "policy_revision": 1,
+    "expires_at": null,
+    "execution_eligible": true,
+    "authorization_granted": false,
+    "enforcement_applied": false
+  }
+}

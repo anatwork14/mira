@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "MIRA Browser Companion",
+  "version": "0.9.0",
+  "description": "Lightweight local-first security companion communicating with MIRA Desktop & Core via Native Messaging.",
+  "permissions": ["nativeMessaging", "activeTab", "storage"],
+  "optional_permissions": ["tabs", "declarativeNetRequest", "downloads"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "MIRA Browser Companion",
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html",
+  "side_panel": {
+    "default_path": "popup.html"
+  }
+}

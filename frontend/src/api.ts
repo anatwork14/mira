@@ -1,7 +1,19 @@
 export type ExperienceMode = "personal" | "developer" | "admin";
 export type TimeRange = "15m" | "1h" | "24h" | "7d" | "30d";
 
+async function tauriInvoke<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  const tauri = (window as any).__TAURI_INTERNALS__;
+  return tauri.invoke("mira_ipc_call", { method, params }) as Promise<T>;
+}
+
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
+  if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
+    if (url === "/api/knowledge/health") return tauriInvoke<T>("core.health");
+    if (url.startsWith("/api/software")) return tauriInvoke<T>("software.check", { q: "" });
+    if (url === "/api/lab/trust-calc" && init?.body) {
+      return tauriInvoke<T>("trust.passport", JSON.parse(String(init.body)));
+    }
+  }
   const res = await fetch(url, init);
   if (!res.ok) {
     const txt = await res.text();

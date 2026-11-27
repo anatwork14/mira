@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Least-privilege MIRA Desktop capability: local packaged UI + restricted daemon IPC only","local":true,"windows":["main"],"permissions":["core:default"]}}
