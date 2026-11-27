@@ -1,17 +1,33 @@
-FROM mitmproxy/mitmproxy:10.4.2
+FROM python:3.12-slim
 
-RUN pip install --no-cache-dir pydantic==2.10.6
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" \
+    && pip install --no-cache-dir \
+        "mitmproxy>=11.0.0" \
+        "h11>=0.16.0" \
+        "certifi>=2026.10.19" \
+        "brotli>=1.2.1" \
+        pydantic==2.10.6 \
+    && groupadd -g 10001 mira \
+    && useradd -u 10001 -g 10001 -m -s /bin/sh mira \
+    && mkdir -p /app /certs /var/lib/mira /tmp/mitmproxy \
+    && chown -R mira:mira /app /certs /var/lib/mira /tmp/mitmproxy
 
 WORKDIR /app
-COPY LICENSE /app/LICENSE
-COPY mira /app/mira
-COPY docker/proxy/mitm_entry.py /app/docker/proxy/mitm_entry.py
-COPY docker/ca/generate_demo_ca.sh /app/docker/ca/generate_demo_ca.sh
+COPY --chown=mira:mira LICENSE /app/LICENSE
+COPY --chown=mira:mira mira /app/mira
+COPY --chown=mira:mira docker/proxy/mitm_entry.py /app/docker/proxy/mitm_entry.py
+COPY --chown=mira:mira docker/ca/generate_demo_ca.sh /app/docker/ca/generate_demo_ca.sh
 
 ENV PYTHONPATH=/app \
     MIRA_MITMPROXY_LOAD=1 \
     MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db \
-    MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db
+    MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db \
+    HOME=/tmp
+
+USER mira
 
 ENTRYPOINT ["/bin/sh", "-c"]
 CMD ["if [ ! -f /certs/mira-demo-ca.crt ]; then OUT_DIR=/certs bash /app/docker/ca/generate_demo_ca.sh; fi && mkdir -p /tmp/mitmproxy && cp /certs/mitmproxy/* /tmp/mitmproxy/ && exec mitmdump --listen-host 0.0.0.0 --listen-port 8080 --set confdir=/tmp/mitmproxy --set ssl_verify_upstream_trusted_ca=/certs/mira-demo-ca.crt -s /app/docker/proxy/mitm_entry.py"]

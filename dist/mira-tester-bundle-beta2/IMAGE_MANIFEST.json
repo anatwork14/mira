@@ -1,0 +1,33 @@
+{
+  "version": "0.8.0-beta.2",
+  "namespace": "khanhan14",
+  "qualified_arch": "linux/arm64",
+  "cross_built_arch": "linux/amd64",
+  "images": [
+    {
+      "image": "khanhan14/mira-proxy:0.8.0-beta.2",
+      "local_id": "sha256:cd396139ff0e16a7dae6cf19b59fab2529f82960800b4d801e288a5b49b6a419",
+      "uncompressed_bytes": 260198494
+    },
+    {
+      "image": "khanhan14/mira-dashboard:0.8.0-beta.2",
+      "local_id": "sha256:43b626341906cfc0743163ee30093a3d42d0fda30b60e34d7e7280ae31144823",
+      "uncompressed_bytes": 187823587
+    },
+    {
+      "image": "khanhan14/mira-embedding:0.8.0-beta.2",
+      "local_id": "sha256:9abcc6e9962405c29cab55fa83ae2444d9e31b5190326250791b064446728804",
+      "uncompressed_bytes": 398123843
+    },
+    {
+      "image": "khanhan14/mira-demo-target:0.8.0-beta.2",
+      "local_id": "sha256:e9818ab983eb9d2a3e6a1936ff71aaadb8adb72b63219df3cccdf68db9f5ef44",
+      "uncompressed_bytes": 149031790
+    },
+    {
+      "image": "khanhan14/mira-demo-client:0.8.0-beta.2",
+      "local_id": "sha256:a4563b977624a8b50c4a9df2e63a20da4b5157d62b2f44c239f938d3f2718ea3",
+      "uncompressed_bytes": 149025539
+    }
+  ]
+}

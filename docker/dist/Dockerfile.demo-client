@@ -1,5 +1,11 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
-COPY LICENSE /LICENSE
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd -g 10001 mira \
+    && useradd -u 10001 -g 10001 -m -s /bin/sh mira
+
+COPY --chown=mira:mira LICENSE /LICENSE
+USER mira
 
 CMD ["sleep", "infinity"]

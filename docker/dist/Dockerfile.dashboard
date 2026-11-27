@@ -1,16 +1,31 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
-RUN pip install --no-cache-dir fastapi==0.115.6 uvicorn==0.34.0 pydantic==2.10.6
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" \
+    && pip install --no-cache-dir \
+        "fastapi>=0.115.12" \
+        "starlette>=0.49.1" \
+        uvicorn==0.34.0 \
+        pydantic==2.10.6 \
+        "h11>=0.16.0" \
+        "certifi>=2026.10.19" \
+    && groupadd -g 10001 mira \
+    && useradd -u 10001 -g 10001 -m -s /bin/sh mira \
+    && mkdir -p /app /var/lib/mira \
+    && chown -R mira:mira /app /var/lib/mira
 
 WORKDIR /app
-COPY LICENSE /app/LICENSE
-COPY mira /app/mira
-COPY docker/dashboard/run_dashboard.py /app/docker/dashboard/run_dashboard.py
+COPY --chown=mira:mira LICENSE /app/LICENSE
+COPY --chown=mira:mira mira /app/mira
+COPY --chown=mira:mira docker/dashboard/run_dashboard.py /app/docker/dashboard/run_dashboard.py
 
 ENV PYTHONPATH=/app \
     MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db \
     MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db \
     DASHBOARD_HOST=0.0.0.0 \
     DASHBOARD_PORT=8088
+
+USER mira
 
 CMD ["python3", "/app/docker/dashboard/run_dashboard.py"]
