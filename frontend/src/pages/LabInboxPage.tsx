@@ -67,6 +67,7 @@ export default function LabInboxPage() {
             <option value="graph">graph</option>
             <option value="hybrid">hybrid</option>
             <option value="hybrid_graph">hybrid_graph</option>
+            <option value="adaptive">adaptive (7th mode)</option>
           </select>
           <button onClick={runRetrieval} className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-500">
             Run Retrieval
@@ -80,6 +81,7 @@ export default function LabInboxPage() {
               <span>semantic={retRes.semantic_status}</span>
               <span>backend={retRes.embedding_backend || "none"}</span>
               <span>graph_expanded={String(retRes.graph_expanded)}</span>
+              {retRes.sufficiency_status && <span>sufficiency={retRes.sufficiency_status}</span>}
               {retRes.degraded_reason && <span className="text-amber-400">degraded={retRes.degraded_reason}</span>}
             </div>
             {(retRes.hits || []).map((h: any) => (

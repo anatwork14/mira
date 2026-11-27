@@ -40,10 +40,10 @@ export const api = {
   },
   temporalGraph: (limit = 60) => reqJson<any>(`/api/temporal/graph?limit=${limit}`),
   knowledgeSearch: (body: any) =>
-    reqJson<any>("/api/knowledge/search", {
+    reqJson<any>(body?.mode === "adaptive" ? "/api/knowledge/adaptive" : "/api/knowledge/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(body?.mode === "adaptive" ? { ...body, mode: "hybrid_graph" } : body),
     }),
   labTrustCalc: (body: { scope: string }) =>
     reqJson<any>("/api/lab/trust-calc", {

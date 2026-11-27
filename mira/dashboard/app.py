@@ -276,17 +276,53 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
         if store is None:
             raise HTTPException(status_code=503, detail="KnowledgeStore unavailable")
         try:
+            mode_str = req.mode.value if isinstance(req.mode, RetrievalMode) else str(req.mode)
             res = store.search(
                 query=req.query,
                 keys=req.keys,
                 scope=req.scope,
-                mode=req.mode.value if isinstance(req.mode, RetrievalMode) else str(req.mode),
+                mode=mode_str,
                 top_k=req.top_k,
                 hops=req.hops,
                 max_nodes=req.max_nodes,
                 min_cosine=req.min_cosine,
             )
             return res
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+        finally:
+            if owned:
+                store.close()
+
+    @app.post("/api/knowledge/adaptive")
+    async def knowledge_adaptive(req: RetrievalQuery):
+        from mira.ai.adaptive_retrieval import AdaptiveRetriever
+
+        store = st.knowledge_store
+        owned = False
+        if store is None and st.knowledge_db_path:
+            store = KnowledgeStore(st.knowledge_db_path)
+            owned = True
+        if store is None:
+            raise HTTPException(status_code=503, detail="KnowledgeStore unavailable")
+        try:
+            subject = req.keys[0] if req.keys else "domain:unknown.local"
+            q_cls = "software_identity" if subject.startswith("software:") else "domain_reputation"
+            out = AdaptiveRetriever(store).retrieve(req, query_class=q_cls, subject=subject)
+            return {
+                "hits": [h.model_dump(mode="json") for h in out.result.hits],
+                "direct_matches": out.result.direct_matches,
+                "requested_mode": "adaptive",
+                "effective_mode": out.telemetry.selected_path,
+                "semantic_status": out.result.semantic_status,
+                "embedding_backend": getattr(store.embedder, "_backend", None) if store.embedder else None,
+                "embedding_invoked": out.telemetry.semantic_invoked,
+                "graph_expanded": out.telemetry.graph_count > 0,
+                "sufficiency_status": out.sufficiency.status.value,
+                "requires_hold": out.sufficiency.requires_hold,
+                "degraded_reason": out.sufficiency.reason,
+                "version": out.telemetry.knowledge_version,
+            }
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
         finally:

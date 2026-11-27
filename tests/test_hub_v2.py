@@ -135,3 +135,55 @@ def test_hub_v2_apis_and_security_headers(tmp_path: Path) -> None:
     assert r_sa.status_code == 200
     assert r_sa.json()["network_dispatched"] is False
     assert r_sa.json()["decision"]["decision"] == "DENY"
+
+    # QA08: 7th retrieval mode (adaptive)
+    r_ad = client.post(
+        "/api/knowledge/adaptive",
+        json={"query": "python", "keys": ["software:python"], "scope": "demo", "mode": "hybrid_graph", "top_k": 3},
+    )
+    assert r_ad.status_code == 200
+    assert r_ad.json()["requested_mode"] == "adaptive"
+    assert "sufficiency_status" in r_ad.json()
+
+
+def test_qa07_bounded_retention_and_qa09_admin_auth(tmp_path: Path) -> None:
+    store = TelemetryStore(tmp_path / "ret.db")
+    try:
+        for i in range(510):
+            store.record_trace(
+                trace_id=f"tr-{i:04d}",
+                flow_id=f"fl-{i:04d}",
+                canonical_host="example.com",
+                direction="REQUEST",
+                path_taken="fast",
+                decision="ALLOW",
+                total_ms=1.0,
+                spans=[{"stage": "policy", "status": "executed", "duration_ms": 0.5}],
+                reason_codes=[],
+                evidence_ids=[],
+                model_version="none",
+                policy_version="0.1.0",
+                knowledge_version=1,
+            )
+        assert len(store.list_traces(limit=600)) == 500
+
+        for i in range(2010):
+            store.record_log(
+                log_id=f"lg-{i:04d}",
+                level="INFO",
+                service="router",
+                correlation_id=f"fl-{i:04d}",
+                message=f"ok {i}",
+            )
+        assert len(store.list_logs(limit=2500)) == 2000
+    finally:
+        store.close()
+
+    from mira.dashboard.app import DashboardState, create_app
+
+    app = create_app(DashboardState(admin_token="secret-admin-tok"))
+    client = TestClient(app)
+    assert client.post("/api/tasks/t1/revoke", json={"reason": "test"}).status_code == 401
+    assert client.post("/api/knowledge/packs/revoke", json={"pack_id": "p1", "reason": "test"}).status_code == 401
+    assert client.post("/api/feedback/f1/review", json={"reviewer": "a", "decision": "ACCEPTED"}).status_code == 401
+    assert client.post("/api/tasks/t1/revoke", json={"reason": "test"}, headers={"X-MIRA-Admin-Token": "wrong"}).status_code == 401

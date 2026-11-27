@@ -149,10 +149,10 @@ networks:
   target_net:
     driver: bridge
     internal: true
-  # Control, LLM inference, & telemetry plane isolation.
+  # Control, LLM inference, & telemetry plane (dashboard bound 127.0.0.1:8088 only).
   control_net:
     driver: bridge
-    internal: true
+    internal: false
 
 volumes:
   mira_telemetry:

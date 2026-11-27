@@ -54,6 +54,20 @@ export default function OverviewPage({
   });
   const topHosts = Object.entries(hostCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
 
+  const buckets: Record<string, number> = {};
+  events.forEach((e) => {
+    const key = (e.timestamp || "").slice(11, 16);
+    if (key) buckets[key] = (buckets[key] || 0) + 1;
+  });
+  const tsEntries = Object.entries(buckets).sort((a, b) => a[0].localeCompare(b[0])).slice(-20);
+  const timeSeriesChart = {
+    tooltip: { trigger: "axis" },
+    grid: { left: 40, right: 16, top: 14, bottom: 26 },
+    xAxis: { type: "category", data: tsEntries.map(([t]) => t), axisLabel: { color: "#94a3b8", fontSize: 10 } },
+    yAxis: { type: "value", axisLabel: { color: "#94a3b8", fontSize: 10 } },
+    series: [{ name: "Flows", type: "line", smooth: true, data: tsEntries.map(([, c]) => c), itemStyle: { color: "#14b8a6" }, areaStyle: { color: "rgba(20,184,166,0.15)" } }],
+  };
+
   const decisionChart = {
     tooltip: { trigger: "item" },
     series: [
@@ -143,6 +157,15 @@ export default function OverviewPage({
       </div>
 
       {/* Charts */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+        <h3 className="mb-2 text-sm font-semibold">Network Activity Time Series (flows / min, {timeRange})</h3>
+        {tsEntries.length > 0 ? (
+          <EChartBox option={timeSeriesChart} height={190} />
+        ) : (
+          <EmptyState title="No time-series buckets yet" detail="Observed proxy flows will plot chronologically here." />
+        )}
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
           <h3 className="mb-2 text-sm font-semibold">Decision Distribution</h3>

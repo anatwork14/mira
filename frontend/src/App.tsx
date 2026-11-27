@@ -6,12 +6,14 @@ import {
   FlaskConical,
   GitBranch,
   LayoutDashboard,
+  Menu,
   Moon,
   Network,
   ShieldCheck,
   Sun,
   Terminal,
   Users,
+  X,
 } from "lucide-react";
 import { api, ExperienceMode, TimeRange } from "./api";
 import { LoadingSkeleton, StatusBadge } from "./components/DesignSystem";
@@ -42,6 +44,7 @@ export default function App() {
   const [timeRange, setTimeRange] = useState<TimeRange>("1h");
   const [dark, setDark] = useState(true);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [traceId, setTraceId] = useState<string | undefined>(undefined);
   const [health, setHealth] = useState<any>(null);
 
@@ -58,6 +61,9 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+        setMobileNavOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -107,6 +113,13 @@ export default function App() {
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-card)] px-5 py-3">
           <div className="flex items-center gap-2">
             <button
+              onClick={() => setMobileNavOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className="rounded-lg border border-[var(--border-subtle)] p-1.5 md:hidden hover:bg-[var(--bg-elevated)]"
+            >
+              {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+            <button
               onClick={() => setCmdOpen(true)}
               className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
@@ -146,6 +159,27 @@ export default function App() {
           </div>
         </header>
 
+        {mobileNavOpen && (
+          <nav aria-label="Mobile navigation" className="border-b border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 md:hidden">
+            <div className="grid grid-cols-2 gap-1.5">
+              {NAV.filter((n) => n.modes.includes(mode)).map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setTab(item.id);
+                    setMobileNavOpen(false);
+                  }}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium ${
+                    tab === item.id ? "bg-teal-500/15 text-teal-400" : "bg-[var(--bg-elevated)] text-[var(--text-muted)]"
+                  }`}
+                >
+                  <item.icon className="h-3.5 w-3.5" /> {item.label}
+                </button>
+              ))}
+            </div>
+          </nav>
+        )}
+
         <main className="flex-1 p-5">
           <Suspense fallback={<LoadingSkeleton rows={6} />}>
             {tab === "overview" && <OverviewPage mode={mode} timeRange={timeRange} onNavigate={setTab} />}
@@ -169,7 +203,7 @@ export default function App() {
 
       {/* Command Palette */}
       {cmdOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24" onClick={() => setCmdOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-label="Command palette" className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24" onClick={() => setCmdOpen(false)}>
           <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="mb-2 text-xs font-semibold text-[var(--text-muted)]">Navigate Workspace</div>
             <div className="space-y-1">
