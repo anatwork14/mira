@@ -124,7 +124,20 @@ CREATE TABLE IF NOT EXISTS knowledge_cache_deps(scope TEXT NOT NULL, key TEXT NO
                 scopes.update(r[0] for r in store.db.execute("SELECT scope FROM evidence WHERE id=?",(eid,)))
                 scopes.add(record.evidence.scope)
                 deps.update(self._dependencies([eid]))
-                store.ingest(record.evidence,exact_keys=item['exact_keys'],entities=item['entities'],edges=item['edges'])
+                # Metadata/provenance-only changes retain an identical text embedding.
+                previous_vector = store.db.execute('SELECT text,model_id,vector FROM evidence WHERE id=?', (eid,)).fetchone()
+                embedder = store.embedder
+                reuse = bool(embedder and previous_vector and previous_vector['text'] == record.evidence.text
+                             and previous_vector['model_id'] == embedder.model_id and previous_vector['vector'] is not None)
+                try:
+                    if reuse:
+                        store.embedder = None
+                    store.ingest(record.evidence,exact_keys=item['exact_keys'],entities=item['entities'],edges=item['edges'])
+                finally:
+                    store.embedder = embedder
+                if reuse:
+                    store.db.execute('UPDATE evidence SET model_id=?,vector=? WHERE id=?',
+                                     (previous_vector['model_id'], previous_vector['vector'], eid))
                 store.db.execute("INSERT INTO knowledge_metadata VALUES(?,?)",(eid,encoded(content)))
                 deps.update(self._dependencies([eid]))
                 changed.append(eid)
@@ -229,3 +242,153 @@ CREATE TABLE IF NOT EXISTS knowledge_cache_deps(scope TEXT NOT NULL, key TEXT NO
                 if dep[1]!=self._dependency_signature(dep[0],scope):
                     return None
             return json.loads(row[0])
+
+
+@dataclass(frozen=True)
+class FetchResponse:
+    """Bounded transport result; an injected fetcher implements HTTPS and timeout limits."""
+    status: int
+    body: bytes = b""
+    etag: str = ""
+    cursor: str = ""
+
+
+@dataclass(frozen=True)
+class RefreshResult:
+    status: str
+    changed_ids: tuple = ()
+    revision: int = 0
+    next_retry_at: int = 0
+
+
+class _RegisteredFeedAdapter:
+    """Keep independent registered feeds and tenant cursors from sharing evidence IDs."""
+    def __init__(self, delegate, source_id, scope):
+        self.delegate = delegate
+        self.source = 'registered-'+checksum([source_id, scope])
+
+    def parse(self, payload, provenance):
+        from dataclasses import replace
+        return [replace(record, source=self.source) for record in self.delegate.parse(payload, provenance)]
+
+
+class ContinuousKnowledgeUpdater:
+    """Bounded owner-operated feed synchronization; offline by default.
+
+    Fetchers receive (spec, headers, cursor, timeout, max_bytes) keyword arguments.
+    No network call or retry is made without an explicitly supplied fetcher.
+    A failed page never advances cursor/ETag or publishes partial evidence.
+    """
+    def __init__(self, store, registry, *, fetcher=None, offline=True, max_concurrency=2,
+                 max_response_bytes=8*1024*1024, max_evidence=20000,
+                 max_state_rows=256, history_limit=64, timeout=15, max_backoff=3600):
+        import threading
+        if any(type(v) is not int or v <= 0 for v in (max_concurrency, max_response_bytes,
+               max_evidence, max_state_rows, history_limit, timeout, max_backoff)):
+            raise ValueError('positive updater limits required')
+        self.store, self.registry, self.fetcher, self.offline = store, registry, fetcher, offline
+        self.max_response_bytes, self.max_evidence = max_response_bytes, max_evidence
+        self.max_state_rows, self.history_limit = max_state_rows, history_limit
+        self.timeout, self.max_backoff = timeout, max_backoff
+        self._slots = threading.BoundedSemaphore(max_concurrency)
+        self.updater = IncrementalUpdater(store)
+        from mira.knowledge.feeds import FeedCache
+        self.cache = FeedCache(store)
+        with store._lock, store.transaction():
+            store.db.execute('CREATE TABLE IF NOT EXISTS continuous_sources(id TEXT PRIMARY KEY, payload TEXT NOT NULL)')
+
+    def _state(self, key):
+        row = self.store.db.execute('SELECT payload FROM continuous_sources WHERE id=?', (key,)).fetchone()
+        return json.loads(row[0]) if row else dict(etag='', cursor='', digest='', failures=0, next_retry_at=0)
+
+    def _save(self, key, state):
+        db = self.store.db
+        if not db.execute('SELECT 1 FROM continuous_sources WHERE id=?', (key,)).fetchone():
+            if db.execute('SELECT count(*) FROM continuous_sources').fetchone()[0] >= self.max_state_rows:
+                raise ValueError('source state storage budget exceeded')
+        db.execute('INSERT OR REPLACE INTO continuous_sources VALUES(?,?)', (key, encoded(state)))
+
+    def refresh(self, source_id, adapter, *, scope, now, reviewed=False, llm_generated=False):
+        from mira.knowledge.feeds import FeedCache, FeedProvenance
+        if not scope or scope == '*' or len(scope) > 256:
+            raise ValueError('concrete ingestion scope required')
+        spec = self.registry.get(source_id)
+        adapter_type = {'kev': 'cisa-kev', 'epss': 'first-epss'}.get(adapter.source, adapter.source)
+        if spec is None or adapter_type != spec.source_type:
+            raise ValueError('unknown/mismatched source adapter')
+        if self.offline or self.fetcher is None:
+            return RefreshResult('OFFLINE')
+        if reviewed is not True or llm_generated is not False:
+            return RefreshResult('UNREVIEWED')
+        if not self._slots.acquire(blocking=False):
+            return RefreshResult('BUSY')
+        key = encoded([source_id, scope])
+        try:
+            with self.store._lock:
+                before = self._state(key)
+                exists = self.store.db.execute('SELECT 1 FROM continuous_sources WHERE id=?', (key,)).fetchone()
+                if not exists and self.store.db.execute('SELECT count(*) FROM continuous_sources').fetchone()[0] >= self.max_state_rows:
+                    return RefreshResult('STORAGE_LIMIT')
+            if now < before['next_retry_at']:
+                return RefreshResult('BACKOFF', next_retry_at=before['next_retry_at'])
+            headers = {'If-None-Match': before['etag']} if before['etag'] else {}
+            try:
+                response = self.fetcher(spec=spec, headers=headers, cursor=before['cursor'],
+                                        timeout=self.timeout, max_bytes=self.max_response_bytes)
+                if (not isinstance(response, FetchResponse) or response.status not in {200, 304}
+                        or not isinstance(response.body, bytes) or len(response.body) > self.max_response_bytes
+                        or not isinstance(response.etag, str) or not isinstance(response.cursor, str)
+                        or len(response.etag) > 1024 or len(response.cursor) > 4096
+                        or any(ord(c) < 32 or ord(c) == 127 for c in response.etag)):
+                    raise ValueError('invalid fetch response')
+                if response.status == 304 and not before['digest']:
+                    raise ValueError('304 without cached content')
+                digest = hashlib.sha256(response.body).hexdigest() if response.status == 200 else before['digest']
+                with self.store._lock, self.store.transaction():
+                    if self._state(key) != before:
+                        return RefreshResult('SUPERSEDED')
+                    result = None
+                    if response.status == 200 and digest != before['digest']:
+                        provenance = FeedProvenance(spec.official_endpoint, spec.license, now,
+                                                    now+spec.freshness_ttl_seconds, etag=response.etag, scope=scope)
+                        registered_adapter = _RegisteredFeedAdapter(adapter, source_id, scope)
+                        parsed = registered_adapter.parse(response.body, provenance)
+                        if len(parsed) > 5000:
+                            raise ValueError('feed batch budget exceeded')
+                        count = self.store.db.execute('SELECT count(*) FROM evidence').fetchone()[0]
+                        existing = {r[0] for r in self.store.db.execute('SELECT id FROM evidence')}
+                        if count + len({r.evidence_id for r in parsed} - existing) > self.max_evidence:
+                            raise ValueError('evidence storage budget exceeded')
+                        # Stable operation keys include the source cursor and payload, not wall-clock time.
+                        op = 'continuous:'+checksum([source_id, scope, before['cursor'], response.cursor, digest])
+                        result = self.cache.ingest(registered_adapter, response.body, provenance,
+                                    operation_id=op, reviewed=True,
+                                    cursor=None)  # Scope-aware cursor/ETag saved in this same transaction.
+                    state = dict(etag=response.etag or before['etag'],
+                                 cursor=response.cursor or before['cursor'], digest=digest,
+                                 failures=0, next_retry_at=0)
+                    self._save(key, state)
+                    # Bound retained checkpoint/operation history; rollback only to retained revisions.
+                    self.store.db.execute('DELETE FROM knowledge_checkpoints WHERE version NOT IN (SELECT version FROM knowledge_checkpoints ORDER BY version DESC LIMIT ?)', (self.history_limit,))
+                    self.store.db.execute('DELETE FROM knowledge_operations WHERE id NOT IN (SELECT id FROM knowledge_operations ORDER BY rowid DESC LIMIT ?)', (self.history_limit,))
+                    version = self.updater._version()
+                self.registry.mark_success(source_id, now=now)
+                return RefreshResult('UPDATED' if result and result.changed_ids else 'UNCHANGED',
+                                     result.changed_ids if result else (), version)
+            except Exception:
+                # Fixed failure codes only; never retain exceptions, credentials or response text.
+                with self.store._lock, self.store.transaction():
+                    current = self._state(key)
+                    if current == before:
+                        failures = min(before['failures']+1, 20)
+                        retry = now + min(self.max_backoff, 2**failures)
+                        try:
+                            self._save(key, dict(before, failures=failures, next_retry_at=retry))
+                        except ValueError:
+                            return RefreshResult('STORAGE_LIMIT')
+                    else:
+                        retry = current['next_retry_at']
+                self.registry.mark_failure(source_id)
+                return RefreshResult('FAILED', next_retry_at=retry)
+        finally:
+            self._slots.release()
