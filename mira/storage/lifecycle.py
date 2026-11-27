@@ -129,8 +129,31 @@ class StorageLifecycleManager:
 
         dest = Path(dest_db_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
+
+        # P1 #3: Preserve live terminal/revoked states from existing dest DB before restore
+        live_revoked_tasks: set[str] = set(revoked_ids)
+        live_revoked_evidence: set[str] = set(revoked_ids)
+        if dest.exists():
+            live_conn = sqlite3.connect(str(dest), timeout=5.0)
+            try:
+                live_tables = {
+                    r[0]
+                    for r in live_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+                }
+                if "task_manifests" in live_tables:
+                    for (tid,) in live_conn.execute(
+                        "SELECT task_id FROM task_manifests WHERE state IN ('REVOKED', 'EXPIRED', 'COMPLETED', 'FAILED')"
+                    ).fetchall():
+                        live_revoked_tasks.add(tid)
+                if "revoked_evidence" in live_tables:
+                    for (eid,) in live_conn.execute("SELECT id FROM revoked_evidence").fetchall():
+                        live_revoked_evidence.add(eid)
+            finally:
+                live_conn.close()
+
         src_conn = sqlite3.connect(str(backup_file), timeout=5.0)
         dst_conn = sqlite3.connect(str(dest), timeout=5.0)
+        dst_conn.row_factory = sqlite3.Row
         try:
             src_conn.backup(dst_conn)
             dst_conn.execute("PRAGMA journal_mode=WAL;")
@@ -139,21 +162,50 @@ class StorageLifecycleManager:
                 r[0]
                 for r in dst_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
             }
-            rev_list = list(revoked_ids)
-            # Never resurrect revoked or expired manifests/evidence/observations
+            # P1 #2: Update both SQL state AND manifest_json + cascade to descendants
             if "task_manifests" in tables:
-                purged += dst_conn.execute(
-                    "UPDATE task_manifests SET state='EXPIRED' WHERE expires_at <= ? AND state IN ('CREATED','ACTIVE')",
-                    (ts,),
-                ).rowcount
-                for rid in rev_list:
-                    purged += dst_conn.execute(
-                        "UPDATE task_manifests SET state='REVOKED' WHERE task_id = ?",
-                        (rid,),
-                    ).rowcount
+                cols = {r[1] for r in dst_conn.execute("PRAGMA table_info(task_manifests)").fetchall()}
+                has_json = "manifest_json" in cols
+                has_parent = "parent_task_id" in cols
+
+                # Expand revoked set to all descendants if parent_task_id exists
+                if has_parent and live_revoked_tasks:
+                    q = list(live_revoked_tasks)
+                    while q:
+                        pid = q.pop(0)
+                        for (cid,) in dst_conn.execute(
+                            "SELECT task_id FROM task_manifests WHERE parent_task_id = ?", (pid,)
+                        ).fetchall():
+                            if cid not in live_revoked_tasks:
+                                live_revoked_tasks.add(cid)
+                                q.append(cid)
+
+                rows = dst_conn.execute("SELECT * FROM task_manifests").fetchall()
+                for r in rows:
+                    tid = r["task_id"]
+                    new_state = None
+                    if tid in live_revoked_tasks:
+                        new_state = "REVOKED"
+                    elif r["expires_at"] <= ts and r["state"] in ("CREATED", "ACTIVE"):
+                        new_state = "EXPIRED"
+                    if new_state and new_state != r["state"]:
+                        if has_json and r["manifest_json"]:
+                            mf_obj = json.loads(r["manifest_json"])
+                            mf_obj["state"] = new_state
+                            dst_conn.execute(
+                                "UPDATE task_manifests SET state = ?, manifest_json = ? WHERE task_id = ?",
+                                (new_state, json.dumps(mf_obj, sort_keys=True), tid),
+                            )
+                        else:
+                            dst_conn.execute(
+                                "UPDATE task_manifests SET state = ? WHERE task_id = ?",
+                                (new_state, tid),
+                            )
+                        purged += 1
+
             if "evidence" in tables:
                 purged += dst_conn.execute("DELETE FROM evidence WHERE expires_at <= ?", (ts,)).rowcount
-                for rid in rev_list:
+                for rid in live_revoked_evidence:
                     purged += dst_conn.execute("DELETE FROM evidence WHERE id = ?", (rid,)).rowcount
             if "obs_events" in tables:
                 purged += dst_conn.execute("DELETE FROM obs_events WHERE expires_at <= ?", (ts,)).rowcount

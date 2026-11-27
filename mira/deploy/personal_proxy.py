@@ -11,11 +11,12 @@ Invariants:
 """
 from __future__ import annotations
 
+import socket
 import time
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Callable, Literal, Optional
 
 
 class DeploymentProfile(str, Enum):
@@ -48,10 +49,23 @@ class PersonalProxyConfig:
     enable_temporal_graph: bool = False
 
 
+def _tcp_probe(host: str, port: int) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=0.2):
+            return True
+    except OSError:
+        return False
+
+
 class PersonalProxyManager:
     """Manages local explicit proxy lifecycle, safe config rollback, and coverage reporting."""
 
-    def __init__(self, config: Optional[PersonalProxyConfig] = None) -> None:
+    def __init__(
+        self,
+        config: Optional[PersonalProxyConfig] = None,
+        *,
+        runtime_probe: Optional[Callable[[str, int], bool]] = None,
+    ) -> None:
         initial = config or PersonalProxyConfig()
         self._validate_config(initial)
         self._config = initial
@@ -60,6 +74,7 @@ class PersonalProxyManager:
         self._started_at: Optional[int] = None
         self._restarts = 0
         self._degraded_reasons: list[str] = []
+        self._runtime_probe = runtime_probe or _tcp_probe
 
     @staticmethod
     def _validate_config(cfg: PersonalProxyConfig) -> None:
@@ -115,15 +130,33 @@ class PersonalProxyManager:
 
     def health(self, *, now: Optional[int] = None) -> dict[str, Any]:
         ts = int(time.time()) if now is None else int(now)
-        status = "degraded" if (self._running and self._degraded_reasons) else ("running" if self._running else "stopped")
+        reasons = list(self._degraded_reasons)
+        ca_exists = Path(self._config.ca_cert_path).expanduser().is_file()
+        if not ca_exists and "MISSING_CA_CERT" not in reasons:
+            reasons.append("MISSING_CA_CERT")
+        listening = self._runtime_probe(self._config.bind_host, self._config.bind_port) if self._running else False
+        if self._running and not listening and "RUNTIME_NOT_LISTENING" not in reasons:
+            reasons.append("RUNTIME_NOT_LISTENING")
+
+        if not self._running:
+            status = "stopped"
+        elif not listening:
+            status = "unavailable"
+        elif reasons:
+            status = "degraded"
+        else:
+            status = "running"
+
         return {
             "status": status,
             "deployment_profile": self._config.deployment_profile.value,
             "runtime_profile": self._config.runtime_profile.value,
             "bind": f"{self._config.bind_host}:{self._config.bind_port}",
+            "listening": listening,
+            "ca_present": ca_exists,
             "restarts": self._restarts,
             "uptime_seconds": (ts - self._started_at) if (self._running and self._started_at is not None) else 0,
-            "degraded_reasons": list(self._degraded_reasons),
+            "degraded_reasons": reasons,
             "auto_install_ca": False,
             "modify_system_proxy": False,
         }

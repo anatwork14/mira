@@ -18,21 +18,39 @@ from mira.deploy.personal_proxy import (
 from mira.storage.lifecycle import StorageBudget, StorageLifecycleManager
 
 
-def test_h03_personal_proxy_lifecycle_rollback_and_boundaries() -> None:
+def test_h03_personal_proxy_lifecycle_rollback_and_boundaries(tmp_path: Path) -> None:
     # Non-loopback bind rejected in personal_explicit mode
     with pytest.raises(ValueError, match="loopback"):
         PersonalProxyManager(
             PersonalProxyConfig(deployment_profile=DeploymentProfile.PERSONAL_EXPLICIT, bind_host="0.0.0.0")
         )
 
-    mgr = PersonalProxyManager(PersonalProxyConfig(runtime_profile=RuntimeProfile.LITE, bind_port=8080))
+    # Without a live listener or CA cert, start() reports unavailable + MISSING_CA_CERT + RUNTIME_NOT_LISTENING
+    mgr_unavail = PersonalProxyManager(
+        PersonalProxyConfig(runtime_profile=RuntimeProfile.LITE, bind_port=8080, ca_cert_path=str(tmp_path / "missing.crt")),
+        runtime_probe=lambda _h, _p: False,
+    )
+    h_unavail = mgr_unavail.start(now=1000)
+    assert h_unavail["status"] == "unavailable"
+    assert "MISSING_CA_CERT" in h_unavail["degraded_reasons"]
+    assert "RUNTIME_NOT_LISTENING" in h_unavail["degraded_reasons"]
+
+    # With CA present and verified live listener, reports running
+    ca_file = tmp_path / "mira-ca.crt"
+    ca_file.write_text("DEMO-CA")
+    mgr = PersonalProxyManager(
+        PersonalProxyConfig(runtime_profile=RuntimeProfile.LITE, bind_port=8080, ca_cert_path=str(ca_file)),
+        runtime_probe=lambda _h, _p: True,
+    )
     h1 = mgr.start(now=1000)
     assert h1["status"] == "running"
+    assert h1["listening"] is True
+    assert h1["ca_present"] is True
     assert h1["auto_install_ca"] is False
     assert h1["modify_system_proxy"] is False
 
     # Config update + safe rollback
-    mgr.update_config(PersonalProxyConfig(runtime_profile=RuntimeProfile.ADVANCED, bind_port=8081))
+    mgr.update_config(PersonalProxyConfig(runtime_profile=RuntimeProfile.ADVANCED, bind_port=8081, ca_cert_path=str(ca_file)))
     assert mgr.config.bind_port == 8081
     rolled = mgr.rollback_config()
     assert rolled.bind_port == 8080
@@ -79,9 +97,18 @@ def test_h04_macos_inventory_connector_readonly_and_privacy_safe(tmp_path: Path)
     assert apps[0].publisher == "demoorg"
     assert apps[0].state == "installed"
 
-    # 3. Refuse scanning sensitive user directories
+    # 3. Refuse scanning sensitive user directories and ancestor symlinks
     with pytest.raises(ValueError, match="sensitive user directory"):
         conn.collect_macos_applications(tmp_path / "Documents")
+
+    # Ancestor symlink pointing into Documents must be ignored
+    secret_app = tmp_path / "Documents" / "Secret.app" / "Contents"
+    secret_app.mkdir(parents=True)
+    with (secret_app / "Info.plist").open("wb") as fp:
+        plistlib.dump({"CFBundleName": "SecretApp", "CFBundleShortVersionString": "1.0"}, fp)
+    (tmp_path / "Alias.app").symlink_to(tmp_path / "Documents" / "Secret.app")
+    apps_after = conn.collect_macos_applications(tmp_path, now=2000)
+    assert [a.name for a in apps_after] == ["DemoApp"]
 
 
 def test_h07_storage_lifecycle_wal_checkpoint_and_safe_recovery(tmp_path: Path) -> None:
@@ -141,3 +168,35 @@ def test_h02_cross_phase_security_audit() -> None:
     assert report.canary_leaks == 0
     assert len(report.checks) == 4
     assert all(c.passed for c in report.checks)
+
+
+def test_h07_restore_preserves_live_revocations_and_updates_manifest_json(tmp_path: Path) -> None:
+    from mira.contracts import TaskLifecycleState, TaskManifest
+    from mira.policy.task_manifest import TaskLifecycleManager
+
+    db_path = tmp_path / "live_manifests.db"
+    with TaskLifecycleManager(db_path, signing_secret="s") as lm:
+        lm.create_manifest(
+            TaskManifest(
+                manifest_id="mf-1", task_id="t-live", agent_id="a1", owner_id="o1",
+                objective_summary="test", issued_at=1000, expires_at=5000,
+            ),
+            now=1000,
+        )
+        lm.transition_state("t-live", TaskLifecycleState.ACTIVE, now=1001)
+
+    smgr = StorageLifecycleManager()
+    smgr.register_store(StorageBudget(data_class="manifests", db_path=db_path))
+    backup_dir = tmp_path / "bk"
+    smgr.create_backup("manifests", backup_dir)
+
+    # Revoke live task AFTER backup was taken
+    with TaskLifecycleManager(db_path, signing_secret="s") as lm:
+        lm.transition_state("t-live", TaskLifecycleState.REVOKED, now=1005)
+
+    # Restore older backup onto live DB with empty revoked_ids -> MUST NOT resurrect t-live!
+    smgr.restore_backup(backup_dir / "manifests_backup.meta.json", db_path, now=1010)
+    with TaskLifecycleManager(db_path, signing_secret="s") as lm:
+        restored = lm.get_manifest("t-live", now=1010)
+        assert restored is not None
+        assert restored.state == TaskLifecycleState.REVOKED

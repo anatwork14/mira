@@ -121,10 +121,16 @@ class MacOSInventoryConnector:
         for entry in sorted(root.iterdir()):
             if len(records) >= limit:
                 break
-            if not entry.is_dir() or not entry.name.endswith(".app"):
+            if entry.is_symlink() or not entry.is_dir() or not entry.name.endswith(".app"):
                 continue
-            plist_path = entry / "Contents" / "Info.plist"
-            if not plist_path.is_file() or plist_path.is_symlink():
+            contents_dir = entry / "Contents"
+            plist_path = contents_dir / "Info.plist"
+            if contents_dir.is_symlink() or plist_path.is_symlink() or not plist_path.is_file():
+                continue
+            plist_real = plist_path.resolve()
+            if not plist_real.is_relative_to(root) or any(
+                part in _FORBIDDEN_PATH_SEGMENTS for part in plist_real.parts
+            ):
                 continue
             try:
                 with plist_path.open("rb") as fp:

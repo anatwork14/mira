@@ -79,7 +79,12 @@ def run_security_audit() -> SecurityAuditReport:
             rec = addon.request(flow)
             blocked_ok = rec.request_decision == Decision.DENY and not rec.request_forwarded
             events_jsonl = export_events_jsonl(store.list_events())
+            # P1 #5: Scan live DB + active WAL BEFORE closing SQLite
+            for f in tmp_path.glob("audit_tel.db*"):
+                if canary_secret.encode() in f.read_bytes():
+                    canary_leaks += 1
 
+        # Repeat scan after close
         for f in tmp_path.glob("audit_tel.db*"):
             if canary_secret.encode() in f.read_bytes():
                 canary_leaks += 1
