@@ -51,10 +51,17 @@ def export_stix_bundle(
 
     When public_export=True, private and local-only records are strictly excluded.
     """
+    _VALID_VISIBILITIES = frozenset({v.value for v in PackVisibility})
+
     def _norm_vis(val: Any) -> str:
         if isinstance(val, PackVisibility):
-            return val.value.lower()
-        return str(val).lower()
+            return val.value
+        if isinstance(val, str):
+            norm = val.strip().lower()
+            if norm not in _VALID_VISIBILITIES:
+                raise ValueError(f"Invalid visibility label: {val!r}")
+            return norm
+        raise ValueError(f"Invalid visibility label type: {val!r}")
 
     objects: list[dict[str, Any]] = []
     for rec in records:

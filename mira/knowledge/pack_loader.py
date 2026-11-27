@@ -403,7 +403,7 @@ class SecurePackManager:
                 f"Rollback rejected: {manifest.pack_id} {manifest.version} < active {prev_high}"
             )
 
-        # P1 #7: Dependency version check (e.g. 'base@1.0.0' must match active version)
+        # P1 #2 & #7: Dependency version, active status, and non-expiry check
         for dep in manifest.dependencies:
             if "@" in dep:
                 dep_id, dep_ver = dep.split("@", 1)
@@ -413,6 +413,8 @@ class SecurePackManager:
             dep_rec = self._lifecycle.get(dep_id)
             if dep_rec is None or dep_rec.status != PackStatus.ACTIVE:
                 raise PackSecurityError(f"Missing or inactive dependency: {dep!r}")
+            if dep_rec.expires_at is not None and dep_rec.expires_at <= ts:
+                raise PackSecurityError(f"Expired dependency: {dep!r}")
             if dep_ver_tuple is not None and parse_semver(dep_rec.version) != dep_ver_tuple:
                 raise PackSecurityError(
                     f"Dependency version mismatch for {dep!r}: active is {dep_rec.version!r}"
@@ -488,15 +490,32 @@ class SecurePackManager:
             if rec.get("id") and str(rec["id"]) in rel_entities_by_ev:
                 indexed_ids.update(rel_entities_by_ev[str(rec["id"])])
 
+            rec_obs = 0
+            if isinstance(rec.get("observed_at"), int):
+                rec_obs = int(rec["observed_at"])
+                if rec_obs > ts:
+                    raise PackSecurityError("Future-dated evidence record forbidden in pack")
+
             rec_exp = exp_ts
             if isinstance(rec.get("expires_at"), int):
                 rec_exp = min(rec_exp, int(rec["expires_at"]))
+                if rec_exp <= ts:
+                    raise PackSecurityError("Expired evidence record forbidden in pack")
+
+            if manifest.visibility == PackVisibility.PUBLIC:
+                rec_scope = rec.get("scope")
+                if rec_scope is not None and str(rec_scope).strip().lower() not in {"*", "public"}:
+                    raise PackSecurityError(
+                        f"Private or scoped evidence ({rec_scope!r}) forbidden in PUBLIC pack"
+                    )
 
             rec_copy = dict(rec)
             rec_copy["_pack_id"] = manifest.pack_id
             rec_copy["_version"] = manifest.version
             rec_copy["_publisher"] = manifest.publisher
+            rec_copy["_observed_at"] = rec_obs
             rec_copy["_expires_at"] = rec_exp
+            rec_copy["_dependencies"] = list(manifest.dependencies)
             rec_copy["_visibility"] = manifest.visibility.value
             rec_copy["_indexed_entities"] = sorted(indexed_ids)
             accepted.append(rec_copy)
@@ -524,6 +543,16 @@ class SecurePackManager:
         self._lifecycle[manifest.pack_id] = lifecycle
         return lifecycle
 
+    def _deps_valid(self, deps: list[str], ts: int) -> bool:
+        for dep in deps:
+            dep_id = dep.split("@", 1)[0]
+            dep_rec = self._lifecycle.get(dep_id)
+            if dep_rec is None or dep_rec.status != PackStatus.ACTIVE:
+                return False
+            if dep_rec.expires_at is not None and dep_rec.expires_at <= ts:
+                return False
+        return True
+
     def query_records(
         self,
         entity_id: str,
@@ -531,7 +560,7 @@ class SecurePackManager:
         visibility_scope: PackVisibility = PackVisibility.PUBLIC,
         now: Optional[int] = None,
     ) -> list[dict[str, Any]]:
-        """Query active, unexpired records with strict visibility isolation."""
+        """Query active, unexpired records with strict visibility & dependency isolation."""
         ts = int(time.time()) if now is None else int(now)
         if visibility_scope == PackVisibility.PUBLIC:
             buckets = (PackVisibility.PUBLIC,)
@@ -543,7 +572,9 @@ class SecurePackManager:
         out: list[dict[str, Any]] = []
         for b in buckets:
             for r in self._active_records[b]:
-                if r.get("_expires_at", 0) <= ts:
+                if not (r.get("_observed_at", 0) <= ts < r.get("_expires_at", 0)):
+                    continue
+                if not self._deps_valid(r.get("_dependencies", []), ts):
                     continue
                 indexed = r.get("_indexed_entities", [])
                 if entity_id in indexed or r.get("entity_id", r.get("id")) == entity_id:

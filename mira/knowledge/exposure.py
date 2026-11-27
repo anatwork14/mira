@@ -21,14 +21,23 @@ from mira.contracts import (
 )
 
 _NORM_VER_RE = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|b|rc|alpha|beta)(\d*))?$")
+_SEMVER_ECO_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
 _PRE_CANON = {"alpha": "a", "a": "a", "beta": "b", "b": "b", "rc": "rc"}
+_SUPPORTED_ECOSYSTEMS = frozenset({"", "pypi", "npm", "cargo", "semver"})
 
 
-def _normalize_version(ver: str) -> Optional[object]:
-    """Normalize PEP 440 / SemVer versions (e.g. '1.2' == '1.2.0', '1.2.0a1' == '1.2.0alpha1')."""
+def _normalize_version(ver: str, ecosystem: str = "") -> Optional[object]:
+    """Dispatch version normalization by ecosystem (PEP 440 vs SemVer). Returns None if unsupported."""
     v = (ver or "").strip()
-    if not v or v.lower() == "unknown":
+    eco = (ecosystem or "").strip().lower()
+    if not v or v.lower() == "unknown" or eco not in _SUPPORTED_ECOSYSTEMS:
         return None
+    if eco in {"npm", "cargo", "semver"}:
+        # SemVer ignores +build metadata ('1.0.0+build1' == '1.0.0+build2')
+        m = _SEMVER_ECO_RE.fullmatch(v)
+        if not m:
+            return None
+        return ("semver", int(m.group(1)), int(m.group(2)), int(m.group(3)), m.group(4) or "")
     try:
         from packaging.version import InvalidVersion, Version
 
@@ -56,6 +65,7 @@ class InventoryItem:
     entity_id: str
     version: str = "UNKNOWN"
     state: Literal["whitelisted", "downloaded", "installed"] = "installed"
+    ecosystem: str = ""
 
 
 @dataclass(frozen=True)
@@ -89,15 +99,6 @@ class ContinuousExposureAnalyzer:
             return []
 
         raw_affected = [v.strip() for v in affected_versions if v and v.strip()]
-        norm_affected: set[tuple[int, int, int, str, int]] = set()
-        affected_unparseable = False
-        for v in raw_affected:
-            nv = _normalize_version(v)
-            if nv is None:
-                affected_unparseable = True
-            else:
-                norm_affected.add(nv)
-
         target_entities = {affected_entity_id}
         if reverse_entity_map and affected_entity_id in reverse_entity_map:
             target_entities.update(reverse_entity_map[affected_entity_id])
@@ -115,7 +116,16 @@ class ContinuousExposureAnalyzer:
                 continue
             matched_entities.add(item.entity_id)
             hist_count = sum(h.observed_count for h in hist_by_entity.get(item.entity_id, ()))
-            norm_item_ver = _normalize_version(item.version)
+
+            norm_affected: set[object] = set()
+            affected_unparseable = False
+            for v in raw_affected:
+                nv = _normalize_version(v, item.ecosystem)
+                if nv is None:
+                    affected_unparseable = True
+                else:
+                    norm_affected.add(nv)
+            norm_item_ver = _normalize_version(item.version, item.ecosystem)
 
             if item.state == "installed":
                 if norm_item_ver is not None and norm_item_ver in norm_affected:

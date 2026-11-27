@@ -439,3 +439,69 @@ def test_p1_regressions_seven_additional_findings() -> None:
     )
     assert res[0].classification == ExposureClassification.CONFIRMED_APPLICABLE
 
+
+def test_p1_regressions_four_final_findings() -> None:
+    priv = Ed25519PrivateKey.generate()
+    mgr = SecurePackManager()
+    mgr.register_publisher("pub-trusted", priv.public_key())
+
+    # 1. Private scope inside PUBLIC pack rejected; future/expired evidence rejected
+    z_priv_in_pub = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-scope", version="1.0.0", visibility=PackVisibility.PUBLIC),
+        records=[{"entity_id": "domain:x", "scope": "org-private"}],
+        private_key=priv,
+    )
+    with pytest.raises(PackSecurityError, match="Private or scoped evidence"):
+        mgr.load_pack(z_priv_in_pub, now=1_800_000_000)
+
+    z_fut_ev = build_signed_pack_zip(
+        manifest=_manifest(pack_id="p-fut", version="1.0.0"),
+        records=[{"entity_id": "domain:fut", "observed_at": 1_900_000_000}],
+        private_key=priv,
+    )
+    with pytest.raises(PackSecurityError, match="Future-dated evidence"):
+        mgr.load_pack(z_fut_ev, now=1_800_000_000)
+
+    # 2. Dependency expiry/revocation propagates to dependent queries
+    z_base = build_signed_pack_zip(
+        manifest=_manifest(pack_id="base-pack", version="1.0.0", expires_at="2028-01-01T00:00:00Z"),
+        records=[{"entity_id": "domain:base", "claim": "ok"}],
+        private_key=priv,
+    )
+    mgr.load_pack(z_base, now=1_800_000_000)
+    z_dep = build_signed_pack_zip(
+        manifest=_manifest(pack_id="dep-pack", version="1.0.0", dependencies=["base-pack@1.0.0"]),
+        records=[{"entity_id": "domain:dep", "claim": "ok"}],
+        private_key=priv,
+    )
+    mgr.load_pack(z_dep, now=1_800_000_000)
+    assert len(mgr.query_records("domain:dep", now=1_800_000_000)) == 1
+    mgr.revoke_pack("base-pack", "1.0.0")
+    assert mgr.query_records("domain:dep", now=1_800_000_000) == []
+
+    # 3. Unknown/whitespace visibility rejected in STIX export
+    with pytest.raises(ValueError, match="Invalid visibility"):
+        export_stix_bundle([{"entity_id": "domain:u", "visibility": "internal-only"}], public_export=True)
+    stix_ws = export_stix_bundle([{"entity_id": "domain:ws", "visibility": "  PRIVATE  "}], public_export=True)
+    assert stix_ws["objects"] == []
+
+    # 4. Ecosystem-aware version dispatch (npm SemVer ignores +build; unsupported ecosystem -> UNKNOWN)
+    analyzer = ContinuousExposureAnalyzer()
+    ev = SecurityEvidence(
+        evidence_id="EV-ECO", source="nvd", observed_at=1000, expires_at=9999,
+        verification_state="verified", normalized_fact="eco vuln",
+    )
+    findings = analyzer.analyze(
+        evidence=ev,
+        affected_entity_id="software:web",
+        affected_versions=["1.0.0+build2"],
+        inventory=[
+            InventoryItem("h-npm", "software:web", "1.0.0+build1", "installed", ecosystem="npm"),
+            InventoryItem("h-unk-eco", "software:web", "1.0.0", "installed", ecosystem="custom-os"),
+        ],
+        now=2000,
+    )
+    by_r = {f.resource_id: f for f in findings}
+    assert by_r["h-npm"].classification == ExposureClassification.CONFIRMED_APPLICABLE
+    assert by_r["h-unk-eco"].classification == ExposureClassification.UNKNOWN
+
