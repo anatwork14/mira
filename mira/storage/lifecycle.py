@@ -14,6 +14,7 @@ import json
 import os
 import sqlite3
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Literal, Optional
@@ -151,24 +152,23 @@ class StorageLifecycleManager:
             finally:
                 live_conn.close()
 
+        # P1 #2: Stage restore + sanitization in an isolated temp DB BEFORE atomic os.replace()
+        staging = dest.parent / f".{dest.name}.restore-{uuid.uuid4().hex[:12]}.tmp"
         src_conn = sqlite3.connect(str(backup_file), timeout=5.0)
-        dst_conn = sqlite3.connect(str(dest), timeout=5.0)
+        dst_conn = sqlite3.connect(str(staging), timeout=5.0)
         dst_conn.row_factory = sqlite3.Row
         try:
             src_conn.backup(dst_conn)
-            dst_conn.execute("PRAGMA journal_mode=WAL;")
             purged = 0
             tables = {
                 r[0]
                 for r in dst_conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
             }
-            # P1 #2: Update both SQL state AND manifest_json + cascade to descendants
             if "task_manifests" in tables:
                 cols = {r[1] for r in dst_conn.execute("PRAGMA table_info(task_manifests)").fetchall()}
                 has_json = "manifest_json" in cols
                 has_parent = "parent_task_id" in cols
 
-                # Expand revoked set to all descendants if parent_task_id exists
                 if has_parent and live_revoked_tasks:
                     q = list(live_revoked_tasks)
                     while q:
@@ -203,15 +203,34 @@ class StorageLifecycleManager:
                             )
                         purged += 1
 
-            if "evidence" in tables:
-                purged += dst_conn.execute("DELETE FROM evidence WHERE expires_at <= ?", (ts,)).rowcount
-                for rid in live_revoked_evidence:
-                    purged += dst_conn.execute("DELETE FROM evidence WHERE id = ?", (rid,)).rowcount
+            # P1 #1: Merge durable evidence revocation tombstones into restored DB
+            if "evidence" in tables or "revoked_evidence" in tables or live_revoked_evidence:
+                if "evidence" in tables or "revoked_evidence" in tables:
+                    dst_conn.execute("CREATE TABLE IF NOT EXISTS revoked_evidence (id TEXT PRIMARY KEY)")
+                    for rid in live_revoked_evidence:
+                        dst_conn.execute("INSERT OR IGNORE INTO revoked_evidence (id) VALUES (?)", (rid,))
+                if "evidence" in tables:
+                    purged += dst_conn.execute("DELETE FROM evidence WHERE expires_at <= ?", (ts,)).rowcount
+                    for rid in live_revoked_evidence:
+                        purged += dst_conn.execute("DELETE FROM evidence WHERE id = ?", (rid,)).rowcount
             if "obs_events" in tables:
                 purged += dst_conn.execute("DELETE FROM obs_events WHERE expires_at <= ?", (ts,)).rowcount
             dst_conn.commit()
-        finally:
+            dst_conn.execute("PRAGMA journal_mode=WAL;")
+            dst_conn.execute("PRAGMA wal_checkpoint(TRUNCATE);")
+        except Exception:
             dst_conn.close()
             src_conn.close()
+            staging.unlink(missing_ok=True)
+            raise
+        else:
+            dst_conn.close()
+            src_conn.close()
+
+        # Atomically replace dest only after full sanitization is complete
+        for suffix in ("-wal", "-shm"):
+            Path(str(dest) + suffix).unlink(missing_ok=True)
+            Path(str(staging) + suffix).unlink(missing_ok=True)
+        os.replace(staging, dest)
 
         return {"restored": True, "dest": str(dest), "purged_revoked_or_expired": purged}

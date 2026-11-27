@@ -200,3 +200,25 @@ def test_h07_restore_preserves_live_revocations_and_updates_manifest_json(tmp_pa
         restored = lm.get_manifest("t-live", now=1010)
         assert restored is not None
         assert restored.state == TaskLifecycleState.REVOKED
+
+    # Repeated restore of older evidence backup preserves durable revocation tombstones
+    ev_db = tmp_path / "knowledge.db"
+    c = sqlite3.connect(str(ev_db))
+    c.execute("CREATE TABLE evidence (id TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)")
+    c.execute("CREATE TABLE revoked_evidence (id TEXT PRIMARY KEY)")
+    c.execute("INSERT INTO evidence VALUES ('ev-1', 9999)")
+    c.commit()
+    c.close()
+
+    smgr.register_store(StorageBudget(data_class="knowledge", db_path=ev_db))
+    ev_bk = tmp_path / "ev_bk"
+    smgr.create_backup("knowledge", ev_bk)
+
+    # First restore with revoked_ids=('ev-1',) writes durable tombstone
+    smgr.restore_backup(ev_bk / "knowledge_backup.meta.json", ev_db, revoked_ids=("ev-1",), now=2000)
+    # Second restore WITHOUT revoked_ids MUST STILL keep ev-1 deleted via durable tombstone!
+    smgr.restore_backup(ev_bk / "knowledge_backup.meta.json", ev_db, now=2001)
+    c2 = sqlite3.connect(str(ev_db))
+    assert c2.execute("SELECT id FROM evidence").fetchall() == []
+    assert c2.execute("SELECT id FROM revoked_evidence").fetchall() == [("ev-1",)]
+    c2.close()
