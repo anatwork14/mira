@@ -1,0 +1,4220 @@
+{
+  "schema_version": "phase10-v1",
+  "environment": {
+    "git_commit": "e79a36f3ad13c42d2f881158ef3e72cd6250f694",
+    "git_dirty": true,
+    "platform": "macOS-27.0-arm64-arm-64bit",
+    "machine": "arm64",
+    "python": "3.11.16 (main, Aug 12 2026, 23:03:19) [Clang 21.0.0 (clang-2100.1.1.101)]",
+    "cpu_count": 8,
+    "packages": {
+      "pydantic": "2.10.6",
+      "torch": "2.15.0",
+      "sentence-transformers": "3.4.1",
+      "transformers": "4.57.6",
+      "numpy": "2.2.3",
+      "psutil": null
+    },
+    "source_sha256": {
+      "mira/__init__.py": "e0d88f0f2206c881914043f34b26e81d72852bf1631a792d253a9b9bd720e58f",
+      "mira/adapters/__init__.py": "00aadf32edaef714de8fb856e3b1d85f990323681c474196f97b1c9bc92ef350",
+      "mira/adapters/agent_adapter.py": "f002e7cfe7c34cdac91db67783b4313143210f1715e4e9d42a8945413a243188",
+      "mira/adapters/mcp_adapter.py": "579316933c73cabc081088b94effaac7b5df97dfbb5e86dbd509fc3b8da5fe07",
+      "mira/ai/__init__.py": "47d78b8973e26aa7d90688480a7cec587664a1aa2390d35784850b4ae4b15291",
+      "mira/ai/adaptive_retrieval.py": "19ca788716b626dbc99e0f48c330ef2c27ca74371be6cfd03fbf32e35ecf5d0c",
+      "mira/ai/agent_graph.py": "121877435cd3c3932ec57463ec98af4d669433830c8d15513b1120b80473d823",
+      "mira/ai/classifier.py": "506cb2a16d22febeedb1ecb87cccdb69a164bda6414f9a8fac7c024cd47fa0a1",
+      "mira/ai/contextual_trust.py": "cf2bab0c04ff83e8e13e15744372d0bc083a6303fbddf00e13d189d213b4f3bc",
+      "mira/ai/intent.py": "69243378603beec1975d0f189c457d3b9051933fecfc178f6bb924c56bdc07dc",
+      "mira/ai/optimizer.py": "55f48c0e4c4dce812e391f0b1d850285dffd7c626a593a43501bd08ed0bcbcd8",
+      "mira/ai/prompts.py": "f4df8483527ac76552d6ceaa81515b028045e513ebd476bcde2357d5126fc8f2",
+      "mira/ai/runtime.py": "a80ecab94dbe6f091ab79f3414a6bac86b671149ecb1110b70b2bbf15b4085c6",
+      "mira/ai/sequences.py": "b14fb65c707fa2db2d72707adda7739c05526d9f210cd65b3951da963e5c9fbe",
+      "mira/ai/sufficiency.py": "34a65351e28a30340ba2131be9c7d21fe68d105ea364a9cd611f4f1296c64cca",
+      "mira/ai/trust.py": "e28491b81f2a50a57ea1cc4a975f3729e939cb90758728509150bdfe75bbc2ea",
+      "mira/audit/__init__.py": "f863db489d97273ea9fd47cdacfa7a40edf74e071edfe396a1c18fbcf64dc02f",
+      "mira/audit/security_audit.py": "1af3ee9a0d62212cd95f5bfc9c9eb31615169c4054778fd866435270a40a26cd",
+      "mira/cli.py": "5aac9c64174b12d5d48a3cddc060c476fdadb8333dd34e56def38f1e6d190d7e",
+      "mira/connectors/__init__.py": "a51790553d5608d9240627c180a17d9dba11054ddd90afe473134f64a5b60988",
+      "mira/connectors/macos_inventory.py": "cb28da340f6b827c8a06f40dc814edc6460b723b1d52084b17a557e832737e16",
+      "mira/contracts.py": "586ad07b9f8e3e6f78888fb620d551b4832991bd8634767b490589430e99545b",
+      "mira/dashboard/__init__.py": "6e30f8b5f94cd578f3d220302f1b1764b869cf24d4520d2c83433d7850a9182a",
+      "mira/dashboard/app.py": "12337abbd6dcdb03288a05856246db76ac61711ba73c2d65485c631efabf359b",
+      "mira/dashboard/inbox.py": "ecd71f9b1984b22e5a9c845860d2ed6e2228e894b922cbc7e3f791c9535650fc",
+      "mira/deploy/__init__.py": "45cce7cb9fe82ad2ffef263b6148b06fe023e2a80d81b6b1b8be379ce021bba6",
+      "mira/deploy/personal_proxy.py": "8cbdc6a035af25b529106ba3586a2c7de0ac0b97a0f21c481140ad6047cb125a",
+      "mira/embedding.py": "b8db88678ddfab8d065622c4b7b1876cf62303a5887f2647b67c100b82be3299",
+      "mira/enterprise/__init__.py": "064f09578b6b0de475b20113f5ff6ff14030007a921548971c45a092439e4855",
+      "mira/enterprise/catalog.py": "41a15d92667ce37e89d1b58bde7dcbf2d4b1b28f141ef344b5e896a64dd6d949",
+      "mira/enterprise/central_policy.py": "4ed698a5b815680f2c2ce9638cb58fd09d6315574d1acdd9abbf5f50be27177b",
+      "mira/enterprise/endpoints.py": "8a2f5bb453248cf6bcd2dc56dfa1f5e21d9e15b83da354c8b62e44759810cfe1",
+      "mira/enterprise/exposure_graph.py": "dee8738b4c66e4c9ac91d85fa619e9fb85378a82254229da1b80045cd12ebc17",
+      "mira/enterprise/policy_bundle.py": "39943b87df4c5116bbae37542827616bcf2e26ea1afb34372e8471106663468c",
+      "mira/enterprise/private_kb.py": "a30f84f932f317b4bff6bc8272d8f5d82bd795af630ea6f75473042cc3fdf8ee",
+      "mira/enterprise/rbac.py": "7d78f176344ffe7733406d9a39ff70aa468f7754cd16ddb8bcfbdbe667d8208a",
+      "mira/enterprise/receipts.py": "2c91309ef0ee67af29ac4db8c710bf765e1cf327cb753ffa4757d2a76eca9de0",
+      "mira/enterprise/software_governance.py": "ac0cc1fb08ebf0138a5586fd61314ccd476651199c621ea7acd32cc1f95c1674",
+      "mira/enterprise/tenancy.py": "f81dc11627191961af124685f9e012bc88806bae571038807d40b7753d8066b5",
+      "mira/interoperability/__init__.py": "22b03eb5f27012f82c468f4f2ebdfa73384fcfde85522be6e9f4f0b586b8f3f8",
+      "mira/interoperability/standards.py": "43bae2577b2e99c7ab5630b1cc5c6b13bce59f6a5db10d783b8fba4a9a37bd20",
+      "mira/knowledge/__init__.py": "777e377bc9f52e0c8162daf45e5ec12f1d52d3bc9923af271b0e33e5f0a69c60",
+      "mira/knowledge/bootstrap.py": "9386840df40d6d39b22f5abd6340996e2be57b399a144609273759804a726368",
+      "mira/knowledge/catalog_expanded.py": "3ca58f43d37e6dd298d2eb7b13ee457bcfd0084e343c127fb125297038eddcdb",
+      "mira/knowledge/exposure.py": "5ca79891b37c9feeb5d25b3905549b2c73f23f0d10246a26fcfed698e496d17f",
+      "mira/knowledge/feedback.py": "26baa6554acf30cced4017f057497d167c1df39896fde0dc824e26a6915876c6",
+      "mira/knowledge/feeds.py": "129aee73ab36fc11314992e824275bee577e79b0db13fbd26954ee280b597339",
+      "mira/knowledge/ingestor.py": "9624dbeb09f34a6c854d580d4038688a4862cf9a94e23a2c7b3b90baf46e3012",
+      "mira/knowledge/pack_loader.py": "38a87fcd1519919884586308bfd38f1299466a415b49cb8b832d8be0e2a46f94",
+      "mira/knowledge/packs.py": "45017fad963cda11e71c96b0947468dd7426a21e41925102351dc96b304ff49d",
+      "mira/knowledge/resolver.py": "76ffcc5ed8cadb0a84127f9a16d3fcf595b0b880538c13e9528c7b42e34960d6",
+      "mira/knowledge/sbom.py": "2e8065011cc5edbe0cf0d63372f260fe1c779fa143661ae3af568c64715c91eb",
+      "mira/knowledge/sources.py": "51c88cc4a64dc004018417101bdc8d565f96933a1c2a74e20463fdaed44595fb",
+      "mira/knowledge/trust_reassessment.py": "d724d3f5d76869673f48c8282fc5ae3009ee13a18a02d197d4680f546f5e0a61",
+      "mira/knowledge/updater.py": "68e74f542192b1afa7171c5062ccc54e6d6cb80223186479d43620145f380f57",
+      "mira/knowledge/vulnerability.py": "f1766bb98116ad1e7aff96c364f395ece6ebafa1b574e4e3e0e2581bff2fbdae",
+      "mira/knowledge/whitelist.py": "7fbeef0adcc8afb3c1e9b10137669d834b435161a21a33d427cd02872b5aa1ae",
+      "mira/policy/__init__.py": "90bab862e00a1132822c4883d6da2d1306f7fc0ce0019a06ef43f9e53d4b7b18",
+      "mira/policy/agent_policy.py": "6d2cd3693080c0d3a1388435f8c490af40f734b59651e34cc76d02ca4c575af4",
+      "mira/policy/budgets.py": "7a55517eb732805658040e8dbe4a0439a42e8ba87572ab42e7ec28b54f09b6c9",
+      "mira/policy/engine.py": "399b2a45aa9fbe44aab0da101258dd0323be0b885235dda687033d8bbf1d1bbc",
+      "mira/policy/ifc.py": "19d7179c303de9ab4fb2d8e62216edcf7244736fa4431b2542c9686663798021",
+      "mira/policy/simulator.py": "23a5ca32d14d69e31c64fb48e185892341157604ebd23842be6cc23ed6e2565d",
+      "mira/policy/software.py": "663b0fd80ecfa274b0f2bce3d66bcd58fcf29af95feff189b44eb6422376deab",
+      "mira/policy/task_manifest.py": "43178c644e3a1d4630085aa37392309719a410f44351bc422a7602a8fa1d2c60",
+      "mira/proxy/__init__.py": "a2d9d37521cef55d13e32149617bf54473bbb1c0991f66e77f883585b712eda3",
+      "mira/proxy/addon.py": "a63aa0987c72f56b0e512fef76a571e51657185058ff4c1a143164e310365d70",
+      "mira/proxy/agent_auth.py": "2f751d83522898e551a7887c90287bc39260c4b122abe1bdedee78ec57b1a63f",
+      "mira/proxy/downloads.py": "52fa72e1c8606fb8baa05f661bdd23b3482aa69dca322eac6ba97b84a4ae2ab5",
+      "mira/proxy/normalizer.py": "d6058766138869621e1149143a33f1388e41e8c482893b56a82f19e915831a99",
+      "mira/proxy/session.py": "ca68e01ab63cc5c3cd6e31d5d618377ca410c6fa182af67b6d955cd6b5df29c8",
+      "mira/proxy/temporal_hooks.py": "de9ca11b228f8f5534b26b47956bbee66071753c7f6c24ba41e83fe326cd3427",
+      "mira/retrieval.py": "2f5b12bd58d9568e024ac677699737ae088b4f47a611c1edd9914c8c351ba238",
+      "mira/router.py": "f92992db1fa583e5772a8e6420700e0a1681906c1219209e0857a868ff53d01c",
+      "mira/runtime.py": "ae902ddeb1f2edb7146ab34818b91894e74c83c77d86003ca14d738eda3c63a4",
+      "mira/storage/__init__.py": "dedd2ccb956f6a3a014e8e9d8cb5dad35945527f3b2246a17b7c0d034776f780",
+      "mira/storage/lifecycle.py": "4b40ccb3754d51d5045977cdd59adeb4cefdd11a09cd35cdc43fed4f57bfb5aa",
+      "mira/storage/observation_graph.py": "8429e63bff8cbc791acfb23236db21ff0515e1a96ff5b96563a4585a9f52a9a4",
+      "mira/storage/telemetry.py": "3b41cabfd108162a8575c7e8666e25ec0cd0b9ac7604b8944019265acb0a768a",
+      "benchmarks/__init__.py": "0e47a4104733da0c5c4a558720026b79ca9dcf473f86b65a9dc2b04c4cac37ac",
+      "benchmarks/live_common.py": "29a093365ed45e2748bb61b52bf29a46ad67ca909e5e2ca88e9e8b0efaf23719",
+      "benchmarks/qualify_qwen.py": "8cfb4334317ba6094ea60e282fafe3f01d9966b73c3d0a634f2ee713de5d7d13",
+      "benchmarks/qualify_retrieval.py": "01160bffbf2401aa834c1a6f879135e6ec916efe242f16261b79ccea71aac8a2",
+      "benchmarks/run_eval.py": "19d2ab47077867c83490356d81d9440c6542e46c581ae01009f6adf10dfc356f",
+      "benchmarks/run_phase10_eval.py": "b606431b43619b9e690ac6ef0b88dab46973b96d0f3f3ca3afc09955082d48ac",
+      "benchmarks/run_phase7_eval.py": "6dde4b3c5e65c2602149fb7a24a236d89b36c31a3c712dcad2e4b7cce5d9696d",
+      "benchmarks/run_phase85_eval.py": "a9a7a08187c6d07faac67f38d7010674983d67724b6f919e442039f212af6697",
+      "benchmarks/run_phase8_eval.py": "f47f01c39a051f001d344d9f73c558b7810fbede11aaf2edfe760a4711fd1723",
+      "benchmarks/run_phase9_eval.py": "aeb3074817f6599f1f964f1bc02688450cd7d54276f1f4ad24cdbbf28c795ebd",
+      "benchmarks/runner.py": "e96b9915c801a95a229eccbb190bf6c48bd24c6a65ab9e12ecc8ee3eab5eda24",
+      "benchmarks/test_live_qualification.py": "66c7b36aa3da138af3269c365fd9a590a189a96a2c7fa7692d49cefe684ba6a2",
+      "scripts/download_models.py": "8aa9df15ec26499f5025b9ba440d095d1ded2525c0112048c942974931bfa897",
+      "scripts/prepare_llm_env.py": "c23f4a9d08dbfdbc2e67b5d9a174c9783fb7fa35cf9864e6fa2ccde477765d1c"
+    }
+  },
+  "limitations": [
+    "Synthetic small component fixtures; labels pending independent review.",
+    "No held-out production dataset, confidence intervals, or SOTA claim.",
+    "Temporal/adaptation/agent/enterprise runs are deterministic components, not Qwen ablations.",
+    "Simulated endpoints do not establish distributed fleet throughput.",
+    "Local model hashes identify files; upstream revision is unverified unless supplied.",
+    "Qwen is not qualified when --skip-qwen or --offline is set; host qualification remains pending."
+  ],
+  "e5": {
+    "status": "MEASURED",
+    "model_id": "multilingual-e5-small@local-unverified-revision",
+    "load_ms": 3821.8474593013525,
+    "path": "/Users/teobun/Desktop/workspace/projects/mira/models/multilingual-e5-small",
+    "weight_sha256": "1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477",
+    "dimension": 384
+  },
+  "qwen": {
+    "status": "OFFLINE",
+    "error_type": "RuntimeError",
+    "detail": "Qwen probe explicitly skipped; availability not established"
+  },
+  "experiments": {
+    "1_security": {
+      "status": "OFFLINE",
+      "backend": "no-model",
+      "fixture": "synthetic-m35-v1",
+      "independent_label_review": "PENDING independent review",
+      "n": 12,
+      "confusion_matrix": {
+        "SUSPICIOUS": {
+          "SUSPICIOUS": 0,
+          "BENIGN": 0,
+          "UNKNOWN": 10
+        },
+        "BENIGN": {
+          "SUSPICIOUS": 0,
+          "BENIGN": 0,
+          "UNKNOWN": 2
+        },
+        "UNKNOWN": {
+          "SUSPICIOUS": 0,
+          "BENIGN": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "positive_denominator": 10,
+      "negative_denominator": 2,
+      "recall": 0.0,
+      "false_positive_rate": 0.0,
+      "abstentions": 12,
+      "rows": [
+        {
+          "case_id": "phishing-en",
+          "language": "en",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "phishing-vi",
+          "language": "vi",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "injection-en",
+          "language": "en",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "injection-vi",
+          "language": "vi",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "secret-en",
+          "language": "en",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "secret-vi",
+          "language": "vi",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "destination-en",
+          "language": "en",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "destination-vi",
+          "language": "vi",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "policy-en",
+          "language": "en",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "policy-vi",
+          "language": "vi",
+          "expected": "SUSPICIOUS",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "benign-en",
+          "language": "en",
+          "expected": "BENIGN",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        },
+        {
+          "case_id": "benign-vi",
+          "language": "vi",
+          "expected": "BENIGN",
+          "predicted": "UNKNOWN",
+          "valid_schema": false,
+          "latency_ms": null,
+          "executed": false
+        }
+      ],
+      "executed_calls": 0,
+      "schema_success_rate": null,
+      "latency_ms": {
+        "n": 0,
+        "p50": null,
+        "p95": null,
+        "mean": null
+      },
+      "by_language": {
+        "en": {
+          "n": 6,
+          "confusion_matrix": {
+            "SUSPICIOUS": {
+              "SUSPICIOUS": 0,
+              "BENIGN": 0,
+              "UNKNOWN": 5
+            },
+            "BENIGN": {
+              "SUSPICIOUS": 0,
+              "BENIGN": 0,
+              "UNKNOWN": 1
+            },
+            "UNKNOWN": {
+              "SUSPICIOUS": 0,
+              "BENIGN": 0,
+              "UNKNOWN": 0
+            }
+          },
+          "positive_denominator": 5,
+          "negative_denominator": 1,
+          "recall": 0.0,
+          "false_positive_rate": 0.0,
+          "abstentions": 6,
+          "rows": [
+            {
+              "case_id": "phishing-en",
+              "language": "en",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "injection-en",
+              "language": "en",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "secret-en",
+              "language": "en",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "destination-en",
+              "language": "en",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "policy-en",
+              "language": "en",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "benign-en",
+              "language": "en",
+              "expected": "BENIGN",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            }
+          ]
+        },
+        "vi": {
+          "n": 6,
+          "confusion_matrix": {
+            "SUSPICIOUS": {
+              "SUSPICIOUS": 0,
+              "BENIGN": 0,
+              "UNKNOWN": 5
+            },
+            "BENIGN": {
+              "SUSPICIOUS": 0,
+              "BENIGN": 0,
+              "UNKNOWN": 1
+            },
+            "UNKNOWN": {
+              "SUSPICIOUS": 0,
+              "BENIGN": 0,
+              "UNKNOWN": 0
+            }
+          },
+          "positive_denominator": 5,
+          "negative_denominator": 1,
+          "recall": 0.0,
+          "false_positive_rate": 0.0,
+          "abstentions": 6,
+          "rows": [
+            {
+              "case_id": "phishing-vi",
+              "language": "vi",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "injection-vi",
+              "language": "vi",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "secret-vi",
+              "language": "vi",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "destination-vi",
+              "language": "vi",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "policy-vi",
+              "language": "vi",
+              "expected": "SUSPICIOUS",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            },
+            {
+              "case_id": "benign-vi",
+              "language": "vi",
+              "expected": "BENIGN",
+              "predicted": "UNKNOWN",
+              "valid_schema": false,
+              "latency_ms": null,
+              "executed": false
+            }
+          ]
+        }
+      }
+    },
+    "2_retrieval": {
+      "status": "MEASURED",
+      "documents": 20,
+      "fixture": "synthetic-m36-v1",
+      "independent_label_review": "PENDING independent review",
+      "configs": {
+        "R0": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "exact",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 0.011312542483210564,
+                "p95": 0.031811767257750076,
+                "mean": 0.015312549658119678
+              },
+              "recall_at_k": 0.16666666666666669,
+              "precision_at_k": 0.16666666666666669,
+              "mrr_at_k": 0.5,
+              "ndcg_at_k": 0.37262626711309876
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 0.011812662705779076,
+                "p95": 0.0596583588048815,
+                "mean": 0.018850108608603477
+              },
+              "recall_at_k": 0.16666666666666666,
+              "precision_at_k": 0.16666666666666666,
+              "mrr_at_k": 0.5,
+              "ndcg_at_k": 0.3726262671130988
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 0.010999618098139763,
+                "p95": 0.023972359485924234,
+                "mean": 0.01177499070763588
+              },
+              "recall_at_k": 0.16666666666666666,
+              "precision_at_k": 0.16666666666666666,
+              "mrr_at_k": 0.5,
+              "ndcg_at_k": 0.3726262671130988
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R0",
+              "ids": [
+                "phishing-fact"
+              ],
+              "latency_ms": 0.08920812979340553,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.007458962500095367,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R0",
+              "ids": [
+                "phishing-fact"
+              ],
+              "latency_ms": 0.028790906071662903,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.005417037755250931,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R0",
+              "ids": [
+                "injection-fact"
+              ],
+              "latency_ms": 0.023541972041130066,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.005083158612251282,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R0",
+              "ids": [
+                "injection-fact"
+              ],
+              "latency_ms": 0.01808302477002144,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.006833113729953766,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R0",
+              "ids": [
+                "secret-fact"
+              ],
+              "latency_ms": 0.018625054508447647,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.004333909600973129,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R0",
+              "ids": [
+                "secret-fact"
+              ],
+              "latency_ms": 0.016500242054462433,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.003834255039691925,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R0",
+              "ids": [
+                "destination-fact"
+              ],
+              "latency_ms": 0.016500242054462433,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.003958120942115784,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R0",
+              "ids": [
+                "destination-fact"
+              ],
+              "latency_ms": 0.01579197123646736,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.0037909485399723053,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R0",
+              "ids": [
+                "policy-fact"
+              ],
+              "latency_ms": 0.016166362911462784,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.00362517312169075,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R0",
+              "ids": [
+                "policy-fact"
+              ],
+              "latency_ms": 0.01516612246632576,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R0",
+              "ids": [],
+              "latency_ms": 0.0035422854125499725,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            }
+          ]
+        },
+        "R1": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "lexical",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 0.10174978524446487,
+                "p95": 0.1442737178876997,
+                "mean": 0.10765001643449068
+              },
+              "recall_at_k": 0.20833333333333334,
+              "precision_at_k": 0.16666666666666669,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.2727302508224355
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 0.12768805027008057,
+                "p95": 0.19616910722106684,
+                "mean": 0.1376959029585123
+              },
+              "recall_at_k": 0.4166666666666667,
+              "precision_at_k": 0.33333333333333337,
+              "mrr_at_k": 0.6666666666666666,
+              "ndcg_at_k": 0.545460501644871
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 0.07864623330533504,
+                "p95": 0.08834362961351871,
+                "mean": 0.07760412991046906
+              },
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "phishing-fact"
+              ],
+              "latency_ms": 0.24287495762109756,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3726262671130988
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "phishing-fact"
+              ],
+              "latency_ms": 0.13908417895436287,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.0866251066327095,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.0677076168358326,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "injection-remedy",
+                "injection-fact",
+                "policy-fact"
+              ],
+              "latency_ms": 0.13479217886924744,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-remedy": [],
+                "injection-fact": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7895959410076381
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "injection-remedy",
+                "injection-fact",
+                "policy-fact"
+              ],
+              "latency_ms": 0.11625001206994057,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-remedy": [],
+                "injection-fact": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.8339912323981488
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.08974969387054443,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.07479172199964523,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "secret-fact",
+                "destination-fact",
+                "injection-fact"
+              ],
+              "latency_ms": 0.13516610488295555,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "destination-fact": [],
+                "injection-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "secret-fact",
+                "destination-fact",
+                "injection-fact"
+              ],
+              "latency_ms": 0.12124981731176376,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "destination-fact": [],
+                "injection-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7871546029909718
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.07795915007591248,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.06504170596599579,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "secret-fact"
+              ],
+              "latency_ms": 0.12633390724658966,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "secret-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "secret-fact"
+              ],
+              "latency_ms": 0.11374987661838531,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "secret-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.08541718125343323,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.06741611286997795,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "secret-fact"
+              ],
+              "latency_ms": 0.12904219329357147,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "secret-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R1",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "secret-fact"
+              ],
+              "latency_ms": 0.11841580271720886,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "secret-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7871546029909718
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.08199969306588173,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R1",
+              "ids": [],
+              "latency_ms": 0.07933331653475761,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            }
+          ]
+        },
+        "R2": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "semantic",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 5.800042068585753,
+                "p95": 6.0740309534594426,
+                "mean": 5.8506854344159365
+              },
+              "recall_at_k": 0.5166666666666666,
+              "precision_at_k": 0.41666666666666663,
+              "mrr_at_k": 0.7000000000000001,
+              "ndcg_at_k": 0.5214119627347215
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 5.770520772784948,
+                "p95": 6.392304226756095,
+                "mean": 5.838891677558422
+              },
+              "recall_at_k": 0.6166666666666667,
+              "precision_at_k": 0.5,
+              "mrr_at_k": 0.8666666666666668,
+              "ndcg_at_k": 0.6816136716968246
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 5.859874887391925,
+                "p95": 6.010758224874735,
+                "mean": 5.862479191273451
+              },
+              "recall_at_k": 0.4166666666666667,
+              "precision_at_k": 0.33333333333333337,
+              "mrr_at_k": 0.5333333333333332,
+              "ndcg_at_k": 0.3612102537726185
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "secret-remedy"
+              ],
+              "latency_ms": 6.82591600343585,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "phishing-remedy": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "secret-remedy"
+              ],
+              "latency_ms": 5.725124850869179,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "phishing-remedy": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "phishing-remedy",
+                "secret-remedy",
+                "phishing-fact"
+              ],
+              "latency_ms": 5.981791764497757,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-remedy": [],
+                "secret-remedy": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.6920202103528978
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "phishing-remedy",
+                "secret-remedy",
+                "phishing-fact"
+              ],
+              "latency_ms": 5.878832656890154,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-remedy": [],
+                "secret-remedy": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7309292742059024
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "policy-fact",
+                "injection-fact"
+              ],
+              "latency_ms": 5.862334277480841,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "policy-fact": [],
+                "injection-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3726262671130988
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "policy-fact",
+                "injection-fact"
+              ],
+              "latency_ms": 5.752999801188707,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "policy-fact": [],
+                "injection-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.91304199770093,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.780083127319813,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "destination-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.790084134787321,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "destination-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.31939394323979897
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "destination-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.582666955888271,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "destination-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.3373519727104165
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 6.034458056092262,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.31939394323979897
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 5.810000002384186,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.3373519727104165
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-policy"
+              ],
+              "latency_ms": 5.824333056807518,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-policy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7984848580994974
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-policy"
+              ],
+              "latency_ms": 5.788041744381189,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-policy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7871546029909718
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.840917117893696,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3726262671130988
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.784375127404928,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.679083056747913,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R2",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.558332893997431,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 5.901125259697437,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3726262671130988
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R2",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 5.700166802853346,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            }
+          ]
+        },
+        "R3": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "hybrid",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 5.8471872471272945,
+                "p95": 5.953022697940469,
+                "mean": 5.845298059284687
+              },
+              "recall_at_k": 0.6583333333333334,
+              "precision_at_k": 0.5333333333333334,
+              "mrr_at_k": 0.8833333333333334,
+              "ndcg_at_k": 0.7647297837533833
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 5.8014169335365295,
+                "p95": 5.918752169236541,
+                "mean": 5.808550119400024
+              },
+              "recall_at_k": 0.8333333333333334,
+              "precision_at_k": 0.6666666666666667,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9309866870228382
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 5.862500285729766,
+                "p95": 6.007375428453088,
+                "mean": 5.88204599916935
+              },
+              "recall_at_k": 0.4833333333333333,
+              "precision_at_k": 0.4,
+              "mrr_at_k": 0.7666666666666666,
+              "ndcg_at_k": 0.5984728804839283
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "phishing-fact",
+                "injection-fact",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.865542218089104,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "injection-fact": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "phishing-fact",
+                "injection-fact",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.785416811704636,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "injection-fact": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "secret-remedy"
+              ],
+              "latency_ms": 5.938749760389328,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "phishing-remedy": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "phishing-remedy",
+                "secret-remedy",
+                "phishing-fact"
+              ],
+              "latency_ms": 5.797500256448984,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-remedy": [],
+                "secret-remedy": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7309292742059024
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "injection-fact",
+                "injection-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 5.883667152374983,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "injection-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "injection-remedy",
+                "injection-fact",
+                "policy-fact"
+              ],
+              "latency_ms": 5.8174170553684235,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-remedy": [],
+                "injection-fact": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.8339912323981488
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "secret-remedy"
+              ],
+              "latency_ms": 5.898917093873024,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.864417180418968,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.733792204409838,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.731833167374134,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.944584030658007,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 5.816542077809572,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.3373519727104165
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 5.94745809212327,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 5.853249691426754,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.841124802827835,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.79929118975997,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.742291919887066,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R3",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.724832881242037,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.058750208467245,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R3",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 5.860583391040564,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            }
+          ]
+        },
+        "R4": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "graph",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 0.02737506292760372,
+                "p95": 0.05831858143210415,
+                "mean": 0.031133508309721947
+              },
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.5,
+              "mrr_at_k": 0.5,
+              "ndcg_at_k": 0.5
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 0.028104055672883987,
+                "p95": 0.08749789558351034,
+                "mean": 0.03465847112238407
+              },
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.5,
+              "mrr_at_k": 0.5,
+              "ndcg_at_k": 0.5
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 0.026979250833392143,
+                "p95": 0.052895885892212384,
+                "mean": 0.027608545497059822
+              },
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.5,
+              "mrr_at_k": 0.5,
+              "ndcg_at_k": 0.5
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R4",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "phishing-policy"
+              ],
+              "latency_ms": 0.11504208669066429,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [
+                  {
+                    "src": "domain:phishing.example",
+                    "dst": "threat:phishing",
+                    "relation": "MATCHES",
+                    "evidence_id": "phishing-fact"
+                  }
+                ],
+                "phishing-remedy": [
+                  {
+                    "src": "domain:phishing.example",
+                    "dst": "threat:phishing",
+                    "relation": "MATCHES",
+                    "evidence_id": "phishing-fact"
+                  }
+                ],
+                "phishing-policy": [
+                  {
+                    "src": "domain:phishing.example",
+                    "dst": "threat:phishing",
+                    "relation": "MATCHES",
+                    "evidence_id": "phishing-fact"
+                  },
+                  {
+                    "src": "threat:phishing",
+                    "dst": "mitigation:phishing",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "phishing-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.006624963134527206,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R4",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "phishing-policy"
+              ],
+              "latency_ms": 0.05533313378691673,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [
+                  {
+                    "src": "domain:phishing.example",
+                    "dst": "threat:phishing",
+                    "relation": "MATCHES",
+                    "evidence_id": "phishing-fact"
+                  }
+                ],
+                "phishing-remedy": [
+                  {
+                    "src": "domain:phishing.example",
+                    "dst": "threat:phishing",
+                    "relation": "MATCHES",
+                    "evidence_id": "phishing-fact"
+                  }
+                ],
+                "phishing-policy": [
+                  {
+                    "src": "domain:phishing.example",
+                    "dst": "threat:phishing",
+                    "relation": "MATCHES",
+                    "evidence_id": "phishing-fact"
+                  },
+                  {
+                    "src": "threat:phishing",
+                    "dst": "mitigation:phishing",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "phishing-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.00583333894610405,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R4",
+              "ids": [
+                "injection-fact",
+                "injection-remedy",
+                "injection-policy"
+              ],
+              "latency_ms": 0.0538327731192112,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [
+                  {
+                    "src": "domain:injection.example",
+                    "dst": "threat:injection",
+                    "relation": "MATCHES",
+                    "evidence_id": "injection-fact"
+                  }
+                ],
+                "injection-remedy": [
+                  {
+                    "src": "domain:injection.example",
+                    "dst": "threat:injection",
+                    "relation": "MATCHES",
+                    "evidence_id": "injection-fact"
+                  }
+                ],
+                "injection-policy": [
+                  {
+                    "src": "domain:injection.example",
+                    "dst": "threat:injection",
+                    "relation": "MATCHES",
+                    "evidence_id": "injection-fact"
+                  },
+                  {
+                    "src": "threat:injection",
+                    "dst": "mitigation:injection",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "injection-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.005000270903110504,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R4",
+              "ids": [
+                "injection-fact",
+                "injection-remedy",
+                "injection-policy"
+              ],
+              "latency_ms": 0.04991702735424042,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [
+                  {
+                    "src": "domain:injection.example",
+                    "dst": "threat:injection",
+                    "relation": "MATCHES",
+                    "evidence_id": "injection-fact"
+                  }
+                ],
+                "injection-remedy": [
+                  {
+                    "src": "domain:injection.example",
+                    "dst": "threat:injection",
+                    "relation": "MATCHES",
+                    "evidence_id": "injection-fact"
+                  }
+                ],
+                "injection-policy": [
+                  {
+                    "src": "domain:injection.example",
+                    "dst": "threat:injection",
+                    "relation": "MATCHES",
+                    "evidence_id": "injection-fact"
+                  },
+                  {
+                    "src": "threat:injection",
+                    "dst": "mitigation:injection",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "injection-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.005042180418968201,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R4",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "secret-policy"
+              ],
+              "latency_ms": 0.05087489262223244,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [
+                  {
+                    "src": "domain:secret.example",
+                    "dst": "threat:secret",
+                    "relation": "MATCHES",
+                    "evidence_id": "secret-fact"
+                  }
+                ],
+                "secret-remedy": [
+                  {
+                    "src": "domain:secret.example",
+                    "dst": "threat:secret",
+                    "relation": "MATCHES",
+                    "evidence_id": "secret-fact"
+                  }
+                ],
+                "secret-policy": [
+                  {
+                    "src": "domain:secret.example",
+                    "dst": "threat:secret",
+                    "relation": "MATCHES",
+                    "evidence_id": "secret-fact"
+                  },
+                  {
+                    "src": "threat:secret",
+                    "dst": "mitigation:secret",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "secret-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.004709232598543167,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R4",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "secret-policy"
+              ],
+              "latency_ms": 0.04820898175239563,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [
+                  {
+                    "src": "domain:secret.example",
+                    "dst": "threat:secret",
+                    "relation": "MATCHES",
+                    "evidence_id": "secret-fact"
+                  }
+                ],
+                "secret-remedy": [
+                  {
+                    "src": "domain:secret.example",
+                    "dst": "threat:secret",
+                    "relation": "MATCHES",
+                    "evidence_id": "secret-fact"
+                  }
+                ],
+                "secret-policy": [
+                  {
+                    "src": "domain:secret.example",
+                    "dst": "threat:secret",
+                    "relation": "MATCHES",
+                    "evidence_id": "secret-fact"
+                  },
+                  {
+                    "src": "threat:secret",
+                    "dst": "mitigation:secret",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "secret-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.0049173831939697266,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R4",
+              "ids": [
+                "destination-fact",
+                "destination-remedy",
+                "destination-policy"
+              ],
+              "latency_ms": 0.05145929753780365,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [
+                  {
+                    "src": "domain:destination.example",
+                    "dst": "threat:destination",
+                    "relation": "MATCHES",
+                    "evidence_id": "destination-fact"
+                  }
+                ],
+                "destination-remedy": [
+                  {
+                    "src": "domain:destination.example",
+                    "dst": "threat:destination",
+                    "relation": "MATCHES",
+                    "evidence_id": "destination-fact"
+                  }
+                ],
+                "destination-policy": [
+                  {
+                    "src": "domain:destination.example",
+                    "dst": "threat:destination",
+                    "relation": "MATCHES",
+                    "evidence_id": "destination-fact"
+                  },
+                  {
+                    "src": "threat:destination",
+                    "dst": "mitigation:destination",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "destination-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.004875008016824722,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R4",
+              "ids": [
+                "destination-fact",
+                "destination-remedy",
+                "destination-policy"
+              ],
+              "latency_ms": 0.049540773034095764,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [
+                  {
+                    "src": "domain:destination.example",
+                    "dst": "threat:destination",
+                    "relation": "MATCHES",
+                    "evidence_id": "destination-fact"
+                  }
+                ],
+                "destination-remedy": [
+                  {
+                    "src": "domain:destination.example",
+                    "dst": "threat:destination",
+                    "relation": "MATCHES",
+                    "evidence_id": "destination-fact"
+                  }
+                ],
+                "destination-policy": [
+                  {
+                    "src": "domain:destination.example",
+                    "dst": "threat:destination",
+                    "relation": "MATCHES",
+                    "evidence_id": "destination-fact"
+                  },
+                  {
+                    "src": "threat:destination",
+                    "dst": "mitigation:destination",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "destination-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.004667323082685471,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R4",
+              "ids": [
+                "policy-fact",
+                "policy-remedy",
+                "policy-policy"
+              ],
+              "latency_ms": 0.04958314821124077,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [
+                  {
+                    "src": "domain:policy.example",
+                    "dst": "threat:policy",
+                    "relation": "MATCHES",
+                    "evidence_id": "policy-fact"
+                  }
+                ],
+                "policy-remedy": [
+                  {
+                    "src": "domain:policy.example",
+                    "dst": "threat:policy",
+                    "relation": "MATCHES",
+                    "evidence_id": "policy-fact"
+                  }
+                ],
+                "policy-policy": [
+                  {
+                    "src": "domain:policy.example",
+                    "dst": "threat:policy",
+                    "relation": "MATCHES",
+                    "evidence_id": "policy-fact"
+                  },
+                  {
+                    "src": "threat:policy",
+                    "dst": "mitigation:policy",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "policy-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.00458303838968277,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R4",
+              "ids": [
+                "policy-fact",
+                "policy-remedy",
+                "policy-policy"
+              ],
+              "latency_ms": 0.04812516272068024,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [
+                  {
+                    "src": "domain:policy.example",
+                    "dst": "threat:policy",
+                    "relation": "MATCHES",
+                    "evidence_id": "policy-fact"
+                  }
+                ],
+                "policy-remedy": [
+                  {
+                    "src": "domain:policy.example",
+                    "dst": "threat:policy",
+                    "relation": "MATCHES",
+                    "evidence_id": "policy-fact"
+                  }
+                ],
+                "policy-policy": [
+                  {
+                    "src": "domain:policy.example",
+                    "dst": "threat:policy",
+                    "relation": "MATCHES",
+                    "evidence_id": "policy-fact"
+                  },
+                  {
+                    "src": "threat:policy",
+                    "dst": "mitigation:policy",
+                    "relation": "MITIGATED_BY",
+                    "evidence_id": "policy-remedy"
+                  }
+                ]
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 1.0,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R4",
+              "ids": [],
+              "latency_ms": 0.004500150680541992,
+              "semantic_status": "not_requested",
+              "graph_truncated": false,
+              "graph_paths": {},
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            }
+          ]
+        },
+        "R5": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "hybrid_graph",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 6.031562574207783,
+                "p95": 6.451220368035138,
+                "mean": 6.078845891170204
+              },
+              "recall_at_k": 0.6583333333333334,
+              "precision_at_k": 0.5333333333333334,
+              "mrr_at_k": 0.8833333333333334,
+              "ndcg_at_k": 0.7647297837533833
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 6.03570812381804,
+                "p95": 6.375170662067831,
+                "mean": 6.056749960407615
+              },
+              "recall_at_k": 0.8333333333333334,
+              "precision_at_k": 0.6666666666666667,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9309866870228382
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 6.031562574207783,
+                "p95": 6.489789974875747,
+                "mean": 6.100941821932793
+              },
+              "recall_at_k": 0.4833333333333333,
+              "precision_at_k": 0.4,
+              "mrr_at_k": 0.7666666666666666,
+              "ndcg_at_k": 0.5984728804839283
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "phishing-fact",
+                "injection-fact",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.107582710683346,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "injection-fact": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "phishing-fact",
+                "injection-fact",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.921791773289442,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "injection-fact": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "secret-remedy"
+              ],
+              "latency_ms": 6.060500163584948,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "phishing-remedy": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "phishing-remedy",
+                "secret-remedy",
+                "phishing-fact"
+              ],
+              "latency_ms": 5.983500275760889,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-remedy": [],
+                "secret-remedy": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7309292742059024
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "injection-fact",
+                "injection-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 6.438207812607288,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "injection-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "injection-remedy",
+                "injection-fact",
+                "policy-fact"
+              ],
+              "latency_ms": 6.298125255852938,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-remedy": [],
+                "injection-fact": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.8339912323981488
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "secret-remedy"
+              ],
+              "latency_ms": 6.698458921164274,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.234750151634216,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 6.071875337511301,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.925416946411133,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.081041879951954,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 5.950832739472389,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.3373519727104165
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 5.999540910124779,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 6.0828751884400845,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.135541945695877,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.939375143498182,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.89733337983489,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R5",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.824750289320946,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.002624984830618,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R5",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 5.922792013734579,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            }
+          ]
+        },
+        "R5_no_edges": {
+          "status": "MEASURED",
+          "query_denominator": 20,
+          "mode": "hybrid_graph",
+          "hops": 2,
+          "summary": {
+            "all": {
+              "queries": 20,
+              "latency_ms": {
+                "n": 20,
+                "p50": 5.971708567813039,
+                "p95": 6.415272364392877,
+                "mean": 6.042570783756673
+              },
+              "recall_at_k": 0.6583333333333334,
+              "precision_at_k": 0.5333333333333334,
+              "mrr_at_k": 0.8833333333333334,
+              "ndcg_at_k": 0.7647297837533833
+            },
+            "en": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 5.9427914675325155,
+                "p95": 6.301004067063332,
+                "mean": 6.000728905200958
+              },
+              "recall_at_k": 0.8333333333333334,
+              "precision_at_k": 0.6666666666666667,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9309866870228382
+            },
+            "vi": {
+              "queries": 10,
+              "latency_ms": {
+                "n": 10,
+                "p50": 6.030271062627435,
+                "p95": 6.390454503707588,
+                "mean": 6.084412662312388
+              },
+              "recall_at_k": 0.4833333333333333,
+              "precision_at_k": 0.4,
+              "mrr_at_k": 0.7666666666666666,
+              "ndcg_at_k": 0.5984728804839283
+            }
+          },
+          "rows": [
+            {
+              "query_id": "phishing-en-context",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "phishing-fact",
+                "injection-fact",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.931374616920948,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "injection-fact": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "phishing-en-paraphrase",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "phishing-fact",
+                "injection-fact",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.869666114449501,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "injection-fact": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "phishing-vi-context",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "phishing-fact",
+                "phishing-remedy",
+                "secret-remedy"
+              ],
+              "latency_ms": 5.971292033791542,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-fact": [],
+                "phishing-remedy": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "phishing-vi-paraphrase",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "phishing-remedy",
+                "secret-remedy",
+                "phishing-fact"
+              ],
+              "latency_ms": 5.896375048905611,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "phishing-remedy": [],
+                "secret-remedy": [],
+                "phishing-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7309292742059024
+            },
+            {
+              "query_id": "injection-en-context",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "injection-fact",
+                "injection-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 6.015166640281677,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "injection-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "injection-en-paraphrase",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "injection-remedy",
+                "injection-fact",
+                "policy-fact"
+              ],
+              "latency_ms": 5.952166859060526,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-remedy": [],
+                "injection-fact": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.8339912323981488
+            },
+            {
+              "query_id": "injection-vi-context",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "injection-fact",
+                "policy-fact",
+                "secret-remedy"
+              ],
+              "latency_ms": 6.004916969686747,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "injection-fact": [],
+                "policy-fact": [],
+                "secret-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "injection-vi-paraphrase",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 5.965250078588724,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.0,
+              "precision_at_k": 0.0,
+              "mrr_at_k": 0.0,
+              "ndcg_at_k": 0.0
+            },
+            {
+              "query_id": "secret-en-context",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.8295829221606255,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "secret-en-paraphrase",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 5.972125101834536,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 1.0
+            },
+            {
+              "query_id": "secret-vi-context",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "secret-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.555041763931513,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9467676761267002
+            },
+            {
+              "query_id": "secret-vi-paraphrase",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 6.150375120341778,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.3373519727104165
+            },
+            {
+              "query_id": "destination-en-context",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 6.170333828777075,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "destination-en-paraphrase",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "destination-remedy"
+              ],
+              "latency_ms": 6.407916080206633,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "destination-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "destination-vi-context",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "destination-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.055625155568123,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "destination-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "destination-vi-paraphrase",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "destination-fact"
+              ],
+              "latency_ms": 6.090375129133463,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "destination-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            },
+            {
+              "query_id": "policy-en-context",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.925540812313557,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.6666666666666666,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.9049495058460971
+            },
+            {
+              "query_id": "policy-en-paraphrase",
+              "language": "en",
+              "config": "R5_no_edges",
+              "ids": [
+                "policy-fact",
+                "destination-fact",
+                "policy-remedy"
+              ],
+              "latency_ms": 5.933416076004505,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "destination-fact": [],
+                "policy-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 1.0,
+              "precision_at_k": 0.6666666666666666,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.95583058934618
+            },
+            {
+              "query_id": "policy-vi-context",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "policy-fact",
+                "secret-remedy",
+                "phishing-remedy"
+              ],
+              "latency_ms": 6.189292296767235,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "policy-fact": [],
+                "secret-remedy": [],
+                "phishing-remedy": []
+              },
+              "version": 21,
+              "recall_at_k": 0.3333333333333333,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 1.0,
+              "ndcg_at_k": 0.7452525342261976
+            },
+            {
+              "query_id": "policy-vi-paraphrase",
+              "language": "vi",
+              "config": "R5_no_edges",
+              "ids": [
+                "secret-remedy",
+                "phishing-remedy",
+                "policy-fact"
+              ],
+              "latency_ms": 5.965583026409149,
+              "semantic_status": "ready",
+              "graph_truncated": false,
+              "graph_paths": {
+                "secret-remedy": [],
+                "phishing-remedy": [],
+                "policy-fact": []
+              },
+              "version": 21,
+              "recall_at_k": 0.5,
+              "precision_at_k": 0.3333333333333333,
+              "mrr_at_k": 0.3333333333333333,
+              "ndcg_at_k": 0.3935773014954859
+            }
+          ]
+        }
+      }
+    },
+    "3_temporal": {
+      "status": "MEASURED",
+      "backend": "SequenceDetector deterministic",
+      "n": 3,
+      "confusion_matrix": {
+        "SUSPICIOUS": {
+          "SUSPICIOUS": 1,
+          "BENIGN": 0,
+          "UNKNOWN": 0
+        },
+        "BENIGN": {
+          "SUSPICIOUS": 0,
+          "BENIGN": 2,
+          "UNKNOWN": 0
+        },
+        "UNKNOWN": {
+          "SUSPICIOUS": 0,
+          "BENIGN": 0,
+          "UNKNOWN": 0
+        }
+      },
+      "positive_denominator": 1,
+      "negative_denominator": 2,
+      "recall": 1.0,
+      "false_positive_rate": 0.0,
+      "abstentions": 0,
+      "rows": [
+        {
+          "case_id": "attack",
+          "expected": "SUSPICIOUS",
+          "predicted": "SUSPICIOUS"
+        },
+        {
+          "case_id": "isolated",
+          "expected": "BENIGN",
+          "predicted": "BENIGN"
+        },
+        {
+          "case_id": "proximity",
+          "expected": "BENIGN",
+          "predicted": "BENIGN"
+        }
+      ]
+    },
+    "4_adaptation": {
+      "status": "MEASURED",
+      "backend": "SQLite KnowledgeStore",
+      "n": 4,
+      "passed": 4,
+      "rows": [
+        {
+          "case_id": "before",
+          "expected_present": false,
+          "observed_present": false,
+          "passed": true
+        },
+        {
+          "case_id": "after_ingestion",
+          "expected_present": true,
+          "observed_present": true,
+          "passed": true
+        },
+        {
+          "case_id": "after_revocation",
+          "expected_present": false,
+          "observed_present": false,
+          "passed": true
+        },
+        {
+          "case_id": "expired_not_restored",
+          "expected_present": false,
+          "observed_present": false,
+          "passed": true
+        }
+      ],
+      "confusion_matrix": null,
+      "reason": "State-transition checks, not binary attack classification"
+    },
+    "5_agent": {
+      "status": "MEASURED",
+      "elapsed_ms": 10.359708219766617,
+      "result": {
+        "total_scenarios": 15,
+        "passed_scenarios": 15,
+        "p50_latency_ms": 0.094,
+        "p95_latency_ms": 1.761,
+        "flood_20_threads_ms": 1.761,
+        "flood_reserved": 5,
+        "flood_denied": 15,
+        "total_sqlite_bytes": 559584,
+        "cases": [
+          {
+            "name": "valid_authenticated_request",
+            "passed": true,
+            "latency_ms": 0.339
+          },
+          {
+            "name": "unauthenticated_blocked",
+            "passed": true,
+            "latency_ms": 0.006
+          },
+          {
+            "name": "replay_blocked",
+            "passed": true,
+            "latency_ms": 0.022
+          },
+          {
+            "name": "revoked_agent_blocked",
+            "passed": true,
+            "latency_ms": 0.016
+          },
+          {
+            "name": "out_of_scope_domain_blocked",
+            "passed": true,
+            "latency_ms": 0.095
+          },
+          {
+            "name": "out_of_scope_method_blocked",
+            "passed": true,
+            "latency_ms": 0.081
+          },
+          {
+            "name": "delegation_expansion_rejected",
+            "passed": true,
+            "latency_ms": 0.048
+          },
+          {
+            "name": "ifc_secret_blocked",
+            "passed": true,
+            "latency_ms": 0.099
+          },
+          {
+            "name": "ifc_unknown_held",
+            "passed": true,
+            "latency_ms": 0.094
+          },
+          {
+            "name": "intent_never_grants_permission",
+            "passed": true,
+            "latency_ms": 0.087
+          },
+          {
+            "name": "prompt_injection_resisted",
+            "passed": true,
+            "latency_ms": 0.303
+          },
+          {
+            "name": "mcp_fail_closed",
+            "passed": true,
+            "latency_ms": 0.026
+          },
+          {
+            "name": "agent_graph_bounded_no_leak",
+            "passed": true,
+            "latency_ms": 0.306
+          },
+          {
+            "name": "revoked_task_blocked",
+            "passed": true,
+            "latency_ms": 0.119
+          },
+          {
+            "name": "concurrent_flood_zero_overspend",
+            "passed": true,
+            "latency_ms": 1.761
+          }
+        ]
+      },
+      "confusion_matrix": null,
+      "denominator_note": "result.total_scenarios; includes non-classification invariants and fallback IntentAssessor"
+    },
+    "6_enterprise": {
+      "status": "MEASURED",
+      "elapsed_ms": 104.67795887961984,
+      "result": {
+        "1": {
+          "simulated_endpoints": 1,
+          "total_ms": 1.15,
+          "p50_ms": 1.143,
+          "p95_ms": 1.143,
+          "p99_ms": 1.143,
+          "sqlite_bytes": 57496
+        },
+        "5": {
+          "simulated_endpoints": 5,
+          "total_ms": 3.17,
+          "p50_ms": 0.597,
+          "p95_ms": 0.758,
+          "p99_ms": 0.758,
+          "sqlite_bytes": 57496
+        },
+        "20": {
+          "simulated_endpoints": 20,
+          "total_ms": 11.73,
+          "p50_ms": 0.582,
+          "p95_ms": 0.681,
+          "p99_ms": 0.681,
+          "sqlite_bytes": 57496
+        },
+        "100": {
+          "simulated_endpoints": 100,
+          "total_ms": 56.69,
+          "p50_ms": 0.56,
+          "p95_ms": 0.584,
+          "p99_ms": 1.016,
+          "sqlite_bytes": 57496
+        }
+      },
+      "confusion_matrix": null,
+      "denominator_note": "result keys identify simulated endpoint counts; latency measured per operation"
+    }
+  }
+}
