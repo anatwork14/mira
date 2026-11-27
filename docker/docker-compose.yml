@@ -136,6 +136,7 @@ services:
       - "127.0.0.1:8088:8088"
     networks:
       - control_net
+      - dashboard_net
     depends_on:
       - mira-proxy
     restart: unless-stopped
@@ -149,8 +150,12 @@ networks:
   target_net:
     driver: bridge
     internal: true
-  # Control, LLM inference, & telemetry plane (dashboard bound 127.0.0.1:8088 only).
+  # Internal control, LLM inference, & telemetry plane (zero outbound internet).
   control_net:
+    driver: bridge
+    internal: true
+  # Dedicated dashboard loopback ingress (127.0.0.1:8088 only).
+  dashboard_net:
     driver: bridge
     internal: false
 

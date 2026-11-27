@@ -1,0 +1,65 @@
+{
+  "version": "0.8.0-beta.3",
+  "namespace": "khanhan14",
+  "base_image": "python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b",
+  "frontend_build_stage_image": "node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb",
+  "qualified_arch": "linux/arm64",
+  "amd64_status": "not_published_not_natively_qualified",
+  "preserved_releases": [
+    {
+      "version": "0.8.0-beta.2",
+      "commit": "4682d15eb1a1343d8bc1f086c8b4ee2330d3ed4c",
+      "status": "PRESERVED"
+    },
+    {
+      "version": "0.8.0-beta.1",
+      "commit": "c868a09",
+      "status": "DEPRECATED"
+    }
+  ],
+  "images": [
+    {
+      "service": "mira-proxy",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-proxy",
+      "tag": "0.8.0-beta.3",
+      "digest": "sha256:1511ef969afe548a3ab8fd0f9276cfeb7f8c363045c87bd2e710a7f29b044f41",
+      "uncompressed_bytes": 262015456,
+      "sbom": "reports/sbom/mira-proxy-0.8.0-beta.3.spdx.json"
+    },
+    {
+      "service": "mira-dashboard",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-dashboard",
+      "tag": "0.8.0-beta.3",
+      "digest": "sha256:3ad136d0013c55b9721522188110c4fce219a7d89d6f9588ad3e4b9ca3d94f79",
+      "uncompressed_bytes": 191372800,
+      "sbom": "reports/sbom/mira-dashboard-0.8.0-beta.3.spdx.json"
+    },
+    {
+      "service": "mira-embedding",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-embedding",
+      "tag": "0.8.0-beta.3",
+      "digest": "sha256:2ef34ee73759971c719e7dc3a3e8e524032ded0535ae5bb24874d8f85eb457f6",
+      "uncompressed_bytes": 398123843,
+      "reused_from": "0.8.0-beta.2",
+      "sbom": "reports/sbom/mira-embedding-0.8.0-beta.2.spdx.json"
+    },
+    {
+      "service": "mira-demo-target",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-demo-target",
+      "tag": "0.8.0-beta.3",
+      "digest": "sha256:5af155d2b4a69e67acfaf5f25cec5590a971391c9f2fb00c75f37a109dab6dc1",
+      "uncompressed_bytes": 149031790,
+      "reused_from": "0.8.0-beta.2",
+      "sbom": "reports/sbom/mira-demo-target-0.8.0-beta.2.spdx.json"
+    },
+    {
+      "service": "mira-demo-client",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-demo-client",
+      "tag": "0.8.0-beta.3",
+      "digest": "sha256:e8a26e4fad9790ce7c1310dd9c70fa28fbca0fd338f28e289036288591e61588",
+      "uncompressed_bytes": 149025539,
+      "reused_from": "0.8.0-beta.2",
+      "sbom": "reports/sbom/mira-demo-client-0.8.0-beta.2.spdx.json"
+    }
+  ]
+}

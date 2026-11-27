@@ -1,0 +1,41 @@
+    i New version 1.30.0 available (installed version is 1.28.0) at https://github.com/docker/scout-cli
+    ✓ SBOM of image already cached, 199 packages indexed
+    ✗ Detected 1 vulnerable package with 1 vulnerability
+
+
+## Overview
+
+                   │           Analyzed Image            
+───────────────────┼─────────────────────────────────────
+ Target            │  khanhan14/mira-proxy:0.8.0-beta.3  
+   digest          │  e3d79cc8a49f                       
+   platform        │ linux/arm64                         
+   vulnerabilities │    0C     1H     0M     0L          
+   size            │ 94 MB                               
+   packages        │ 199                                 
+
+
+## Packages and Vulnerabilities
+
+   0C     1H     0M     0L  setuptools 70.3.0
+pkg:pypi/setuptools@70.3.0
+
+    ✗ HIGH CVE-2025-47273 [Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')]
+      https://scout.docker.com/v/CVE-2025-47273?s=github&n=setuptools&t=pypi&vr=%3C78.1.1
+      Affected range : <78.1.1                                                             
+      Fixed version  : 78.1.1                                                              
+      CVSS Score     : 7.7                                                                 
+      CVSS Vector    : CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:N/SC:N/SI:N/SA:N/E:P 
+    
+
+
+1 vulnerability found in 1 package
+  CRITICAL  0 
+  HIGH      1 
+  MEDIUM    0 
+  LOW       0 
+
+
+What's next:
+    View base image update recommendations → docker scout recommendations khanhan14/mira-proxy:0.8.0-beta.3
+
