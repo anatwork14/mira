@@ -177,7 +177,8 @@ class SecurePackManager:
         self._revoked_publishers: set[str] = set()
         self._lifecycle: dict[str, PackLifecycleRecord] = {}
         self._highest_versions: dict[str, tuple[int, int, int, int, tuple[tuple[int, Any], ...]]] = {}
-        self._pack_digests: dict[tuple[str, str], str] = {}
+        self._pack_digests: dict[tuple[str, Any], str] = {}
+        self._pack_dependencies: dict[str, list[str]] = {}
         self._revoked_versions: set[tuple[str, str]] = set()
         self._active_records: dict[PackVisibility, list[dict[str, Any]]] = {
             PackVisibility.PUBLIC: [],
@@ -529,6 +530,7 @@ class SecurePackManager:
         self.quarantine_queue.extend(staged_quarantine)
         self._highest_versions[manifest.pack_id] = ver_tuple
         self._pack_digests[(manifest.pack_id, ver_tuple)] = pack_digest
+        self._pack_dependencies[manifest.pack_id] = list(manifest.dependencies)
         lifecycle = PackLifecycleRecord(
             pack_id=manifest.pack_id,
             version=manifest.version,
@@ -543,14 +545,30 @@ class SecurePackManager:
         self._lifecycle[manifest.pack_id] = lifecycle
         return lifecycle
 
-    def _deps_valid(self, deps: list[str], ts: int) -> bool:
-        for dep in deps:
-            dep_id = dep.split("@", 1)[0]
+    def _deps_valid(self, deps: list[str], ts: int, *, max_depth: int = 16) -> bool:
+        """Validate bounded transitive dependency closure (active, unexpired, exact pinned version, cycle-safe)."""
+        queue: list[tuple[str, int]] = [(d, 0) for d in deps]
+        visited: set[str] = set()
+        while queue:
+            dep, depth = queue.pop(0)
+            if depth > max_depth:
+                return False
+            if "@" in dep:
+                dep_id, dep_ver = dep.split("@", 1)
+                dep_ver_tuple = parse_semver(dep_ver)
+            else:
+                dep_id, dep_ver_tuple = dep, None
             dep_rec = self._lifecycle.get(dep_id)
             if dep_rec is None or dep_rec.status != PackStatus.ACTIVE:
                 return False
             if dep_rec.expires_at is not None and dep_rec.expires_at <= ts:
                 return False
+            if dep_ver_tuple is not None and parse_semver(dep_rec.version) != dep_ver_tuple:
+                return False
+            if dep_id not in visited:
+                visited.add(dep_id)
+                for transitive in self._pack_dependencies.get(dep_id, ()):
+                    queue.append((transitive, depth + 1))
         return True
 
     def query_records(

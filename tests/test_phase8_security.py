@@ -183,10 +183,10 @@ def test_k07_continuous_exposure_analyzer() -> None:
         affected_versions=["1.2.3"],
         reverse_entity_map={"software:demo-cli": ["software:demo-cli-wrapper"]},
         inventory=[
-            InventoryItem(resource_id="host-1", entity_id="software:demo-cli", version="1.2.3", state="installed"),
-            InventoryItem(resource_id="host-2", entity_id="software:demo-cli", version="1.2.4", state="installed"),
-            InventoryItem(resource_id="host-3", entity_id="software:demo-cli", version="1.2.3", state="downloaded"),
-            InventoryItem(resource_id="host-4", entity_id="software:demo-cli", version="UNKNOWN", state="installed"),
+            InventoryItem(resource_id="host-1", entity_id="software:demo-cli", version="1.2.3", state="installed", ecosystem="pypi"),
+            InventoryItem(resource_id="host-2", entity_id="software:demo-cli", version="1.2.4", state="installed", ecosystem="pypi"),
+            InventoryItem(resource_id="host-3", entity_id="software:demo-cli", version="1.2.3", state="downloaded", ecosystem="pypi"),
+            InventoryItem(resource_id="host-4", entity_id="software:demo-cli", version="UNKNOWN", state="installed", ecosystem="pypi"),
         ],
         history=[
             HistoricalObservationSummary(entity_id="software:demo-cli", version="1.2.3", observed_count=4),
@@ -357,8 +357,8 @@ def test_p1_regressions_all_nine_findings() -> None:
         affected_entity_id="software:pkg",
         affected_versions=["1.2.0"],
         inventory=[
-            InventoryItem("h-norm", "software:pkg", "1.2", "installed"),
-            InventoryItem("h-weird", "software:pkg", "custom-build-xyz", "installed"),
+            InventoryItem("h-norm", "software:pkg", "1.2", "installed", ecosystem="pypi"),
+            InventoryItem("h-weird", "software:pkg", "custom-build-xyz", "installed", ecosystem="pypi"),
         ],
         now=2000,
     )
@@ -434,7 +434,7 @@ def test_p1_regressions_seven_additional_findings() -> None:
         evidence=ev,
         affected_entity_id="software:pkg",
         affected_versions=["1.2.0alpha1"],
-        inventory=[InventoryItem("h-alpha", "software:pkg", "1.2.0a1", "installed")],
+        inventory=[InventoryItem("h-alpha", "software:pkg", "1.2.0a1", "installed", ecosystem="pypi")],
         now=2000,
     )
     assert res[0].classification == ExposureClassification.CONFIRMED_APPLICABLE
@@ -504,4 +504,37 @@ def test_p1_regressions_four_final_findings() -> None:
     by_r = {f.resource_id: f for f in findings}
     assert by_r["h-npm"].classification == ExposureClassification.CONFIRMED_APPLICABLE
     assert by_r["h-unk-eco"].classification == ExposureClassification.UNKNOWN
+
+    # 5. Missing/empty ecosystem returns UNKNOWN instead of NOT_APPLICABLE
+    f_empty_eco = analyzer.analyze(
+        evidence=ev,
+        affected_entity_id="software:web",
+        affected_versions=["1.0.0"],
+        inventory=[InventoryItem("h-empty", "software:web", "2.0.0", "installed", ecosystem="")],
+        now=2000,
+    )
+    assert f_empty_eco[0].classification == ExposureClassification.UNKNOWN
+
+    # 6. Transitive dependency revocation & pinned-version superseding invalidate leaf queries
+    mgr_t = SecurePackManager()
+    mgr_t.register_publisher("pub-trusted", priv.public_key())
+    mgr_t.load_pack(
+        build_signed_pack_zip(manifest=_manifest(pack_id="base", version="1.0.0"), records=[{"entity_id": "domain:b"}], private_key=priv),
+        now=1_800_000_000,
+    )
+    mgr_t.load_pack(
+        build_signed_pack_zip(manifest=_manifest(pack_id="mid", version="1.0.0", dependencies=["base@1.0.0"]), records=[{"entity_id": "domain:m"}], private_key=priv),
+        now=1_800_000_000,
+    )
+    mgr_t.load_pack(
+        build_signed_pack_zip(manifest=_manifest(pack_id="leaf", version="1.0.0", dependencies=["mid@1.0.0"]), records=[{"entity_id": "domain:l"}], private_key=priv),
+        now=1_800_000_000,
+    )
+    assert len(mgr_t.query_records("domain:l", now=1_800_000_000)) == 1
+    # Upgrading base to 2.0.0 breaks mid's pin base@1.0.0 -> invalidates leaf transitively!
+    mgr_t.load_pack(
+        build_signed_pack_zip(manifest=_manifest(pack_id="base", version="2.0.0"), records=[{"entity_id": "domain:b"}], private_key=priv),
+        now=1_800_000_000,
+    )
+    assert mgr_t.query_records("domain:l", now=1_800_000_000) == []
 

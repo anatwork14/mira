@@ -23,7 +23,7 @@ from mira.contracts import (
 _NORM_VER_RE = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|b|rc|alpha|beta)(\d*))?$")
 _SEMVER_ECO_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
 _PRE_CANON = {"alpha": "a", "a": "a", "beta": "b", "b": "b", "rc": "rc"}
-_SUPPORTED_ECOSYSTEMS = frozenset({"", "pypi", "npm", "cargo", "semver"})
+_SUPPORTED_ECOSYSTEMS = frozenset({"pypi", "npm", "cargo", "semver"})
 
 
 def _normalize_version(ver: str, ecosystem: str = "") -> Optional[object]:
