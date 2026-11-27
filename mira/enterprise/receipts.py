@@ -54,7 +54,7 @@ class ReceiptLedger:
         self.key_id = key_id
         self._keys: dict[str, Ed25519PublicKey] = {key_id: self._pub}
         self._lock = threading.RLock()
-        self._chains: dict[str, list[VerifiableSecurityReceipt]] = {}
+        self._chains: dict[tuple[str, str], list[VerifiableSecurityReceipt]] = {}
 
     def register_public_key(self, key_id: str, public_key: Ed25519PublicKey) -> None:
         with self._lock:
@@ -63,8 +63,9 @@ class ReceiptLedger:
     def issue_receipt(self, receipt: VerifiableSecurityReceipt) -> VerifiableSecurityReceipt:
         """Privacy-validate, hash-link, Ed25519-sign, and append a VerifiableSecurityReceipt."""
         _validate_privacy_safe(receipt.model_dump(mode="json"))
+        scope_key = (receipt.tenant_id, receipt.org_id)
         with self._lock:
-            chain = self._chains.setdefault(receipt.tenant_id, [])
+            chain = self._chains.setdefault(scope_key, [])
             prev_hash = chain[-1].receipt_hash if chain else GENESIS_HASH
             linked = receipt.model_copy(
                 update={
@@ -98,12 +99,14 @@ class ReceiptLedger:
         except (InvalidSignature, ValueError):
             return False
 
-    def verify_chain(self, tenant_id: str) -> bool:
-        """Verify every receipt and contiguous prev_receipt_hash link for a tenant."""
+    def verify_chain(self, tenant_id: str, org_id: str) -> bool:
+        """Verify every receipt and contiguous prev_receipt_hash link for (tenant_id, org_id)."""
         with self._lock:
-            chain = list(self._chains.get(tenant_id, ()))
+            chain = list(self._chains.get((tenant_id, org_id), ()))
         expected_prev = GENESIS_HASH
         for rcpt in chain:
+            if rcpt.tenant_id != tenant_id or rcpt.org_id != org_id:
+                return False
             if rcpt.prev_receipt_hash != expected_prev:
                 return False
             if not self.verify_receipt(rcpt):
@@ -111,6 +114,6 @@ class ReceiptLedger:
             expected_prev = rcpt.receipt_hash
         return True
 
-    def get_chain(self, tenant_id: str) -> list[VerifiableSecurityReceipt]:
+    def get_chain(self, tenant_id: str, org_id: str) -> list[VerifiableSecurityReceipt]:
         with self._lock:
-            return list(self._chains.get(tenant_id, ()))
+            return list(self._chains.get((tenant_id, org_id), ()))

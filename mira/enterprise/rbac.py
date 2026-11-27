@@ -224,6 +224,9 @@ class EnterpriseAuthRBAC:
         """Default-deny authorization check with tenant match and audit logging."""
         ts = int(time.time()) if now is None else int(now)
         with self._lock:
+            if session.key_id not in self._keys:
+                self._record_audit(permission, session.principal_id, session.tenant_id, False, "RETIRED_KEY", ts)
+                raise PermissionDeniedError("Session signed by retired or unknown key")
             if session.session_id in self._revoked_sessions or session.principal_id in self._revoked_principals:
                 self._record_audit(permission, session.principal_id, session.tenant_id, False, "REVOKED", ts)
                 raise PermissionDeniedError("Session or principal revoked")

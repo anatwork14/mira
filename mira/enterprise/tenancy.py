@@ -92,8 +92,12 @@ class TenantIsolationManager:
             )
         with self._lock:
             org = self._orgs.get(actor_tenant_id)
-            if org is not None and org.status != "ACTIVE":
+            if org is None:
+                raise TenantIsolationError(f"Unregistered tenant: {actor_tenant_id!r}")
+            if org.status != "ACTIVE":
                 raise TenantIsolationError(f"Tenant {actor_tenant_id!r} is {org.status}")
+            if actor_org_id is not None and org.org_id != actor_org_id:
+                raise TenantIsolationError(f"Tenant {actor_tenant_id!r} org mismatch: {actor_org_id!r} != {org.org_id!r}")
 
     def tenant_db_path(
         self,
@@ -110,8 +114,16 @@ class TenantIsolationManager:
         )
         if db_name not in _ALLOWED_DB_NAMES:
             raise TenantIsolationError(f"Unsupported tenant DB name: {db_name!r}")
-        tdir = (self.tenants_root / target_tenant_id).resolve()
-        db_path = (tdir / db_name).resolve()
+        raw_tdir = self.tenants_root / target_tenant_id
+        if raw_tdir.is_symlink():
+            raise TenantIsolationError(f"Symlinked tenant directory forbidden: {target_tenant_id!r}")
+        tdir = raw_tdir.resolve()
+        if not tdir.is_relative_to(self.tenants_root):
+            raise TenantIsolationError("Tenant directory escapes tenants_root")
+        raw_db = tdir / db_name
+        if raw_db.is_symlink():
+            raise TenantIsolationError(f"Symlinked tenant DB forbidden: {db_name!r}")
+        db_path = raw_db.resolve()
         if not db_path.is_relative_to(tdir):
             raise TenantIsolationError("Resolved DB path escapes tenant directory")
         tdir.mkdir(parents=True, exist_ok=True)
@@ -128,13 +140,17 @@ class TenantIsolationManager:
         actor_tenant_id: str,
         records: list[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Block export if any record belongs to another tenant."""
-        self.validate_tenant_id(actor_tenant_id)
+        """Block export if any record is missing tenant_id or belongs to another tenant."""
+        self.assert_tenant_access(
+            actor_tenant_id=actor_tenant_id,
+            target_tenant_id=actor_tenant_id,
+            operation="export",
+        )
         for rec in records:
             rt = rec.get("tenant_id")
-            if rt is not None and rt != actor_tenant_id:
+            if not rt or rt != actor_tenant_id:
                 raise TenantIsolationError(
-                    f"Cross-tenant export blocked: record tenant {rt!r} != actor {actor_tenant_id!r}"
+                    f"Cross-tenant or unscoped export blocked: record tenant {rt!r} != actor {actor_tenant_id!r}"
                 )
         return list(records)
 

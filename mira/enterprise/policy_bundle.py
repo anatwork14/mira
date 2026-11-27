@@ -2,17 +2,20 @@
 
 Invariants:
 - Ed25519 signature verification over canonical bundle metadata + content digest.
-- Enforces wrong-org / wrong-tenant rejection, revoked-issuer rejection,
-  key rotation, anti-rollback (policy_version monotonic), and expiry + offline caps.
-- Atomic activation per (tenant_id, org_id).
+- Validates every nested policy matches bundle.tenant_id and bundle.org_id.
+- Persists anti-rollback high-water marks in SQLite WAL (survives restart).
+- get_active() re-verifies expiry, offline cap, issuer/key revocation, and
+  signature at consumption time, returning a defensive deep copy.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
 import json
+import sqlite3
 import threading
 import time
+from pathlib import Path
 from typing import Optional
 
 from cryptography.exceptions import InvalidSignature
@@ -42,18 +45,35 @@ def _signing_payload(bundle: SignedPolicyBundle) -> bytes:
 
 
 class PolicyBundleManager:
-    """Signs, verifies, and atomically activates Ed25519 SignedPolicyBundles."""
+    """Signs, verifies, and atomically activates Ed25519 SignedPolicyBundles with SQLite anti-rollback."""
 
-    def __init__(self, *, offline_cap_seconds: int = 86400) -> None:
+    def __init__(self, *, offline_cap_seconds: int = 86400, db_path: str | Path = ":memory:") -> None:
         if offline_cap_seconds <= 0:
             raise ValueError("offline_cap_seconds must be positive")
         self.offline_cap_seconds = offline_cap_seconds
         self._lock = threading.RLock()
-        # (issuer_id, key_id) -> Ed25519PublicKey
         self._issuer_keys: dict[tuple[str, str], Ed25519PublicKey] = {}
         self._revoked_issuers: set[str] = set()
         self._revoked_keys: set[tuple[str, str]] = set()
         self._active_bundles: dict[tuple[str, str], SignedPolicyBundle] = {}
+
+        db_str = str(db_path)
+        if db_str != ":memory:":
+            Path(db_str).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(db_str, check_same_thread=False, timeout=5.0)
+        self._conn.execute("PRAGMA journal_mode=WAL;")
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS policy_bundle_hwm (
+                tenant_id TEXT NOT NULL,
+                org_id TEXT NOT NULL,
+                policy_version INTEGER NOT NULL,
+                content_digest TEXT NOT NULL,
+                PRIMARY KEY (tenant_id, org_id)
+            )
+            """
+        )
+        self._conn.commit()
 
     def register_issuer(self, issuer_id: str, key_id: str, public_key: Ed25519PublicKey) -> None:
         with self._lock:
@@ -80,16 +100,49 @@ class PolicyBundleManager:
             self._issuer_keys[(issuer_id, new_key_id)] = new_public_key
 
     @staticmethod
-    def sign_bundle(
-        bundle: SignedPolicyBundle,
-        private_key: Ed25519PrivateKey,
-    ) -> SignedPolicyBundle:
+    def sign_bundle(bundle: SignedPolicyBundle, private_key: Ed25519PrivateKey) -> SignedPolicyBundle:
         digest = _policies_digest(bundle)
         prepared = bundle.model_copy(
             update={"content_digest_sha256": digest, "signature_alg": "Ed25519", "signature": ""}
         )
         sig = base64.b64encode(private_key.sign(_signing_payload(prepared))).decode("ascii")
         return prepared.model_copy(update={"signature": sig})
+
+    def _verify_bundle_locked(
+        self,
+        bundle: SignedPolicyBundle,
+        *,
+        expected_org_id: str,
+        expected_tenant_id: str,
+        ts: int,
+    ) -> None:
+        if bundle.org_id != expected_org_id or bundle.tenant_id != expected_tenant_id:
+            raise PolicyBundleError("Bundle org_id/tenant_id does not match target endpoint")
+        for p in bundle.policies:
+            if p.tenant_id != bundle.tenant_id or p.org_id != bundle.org_id:
+                raise PolicyBundleError(
+                    f"Nested policy {p.policy_id!r} org/tenant mismatch with bundle"
+                )
+        if bundle.revoked:
+            raise PolicyBundleError("Bundle is marked revoked")
+        if bundle.signature_alg != "Ed25519" or not bundle.signature:
+            raise PolicyBundleError("Ed25519 signature required")
+        if not (bundle.created_at <= ts < bundle.expires_at):
+            raise PolicyBundleError("Bundle expired or not yet valid")
+        if ts > bundle.created_at + self.offline_cap_seconds:
+            raise PolicyBundleError("Bundle exceeds offline validity cap")
+        if bundle.content_digest_sha256 != _policies_digest(bundle):
+            raise PolicyBundleError("Bundle content_digest_sha256 mismatch")
+        if bundle.issuer_id in self._revoked_issuers:
+            raise PolicyBundleError(f"Issuer {bundle.issuer_id!r} is revoked")
+        key_ref = (bundle.issuer_id, bundle.key_id)
+        if key_ref in self._revoked_keys or key_ref not in self._issuer_keys:
+            raise PolicyBundleError(f"Unknown or revoked issuer key: {key_ref}")
+        try:
+            sig_bytes = base64.b64decode(bundle.signature)
+            self._issuer_keys[key_ref].verify(sig_bytes, _signing_payload(bundle))
+        except (InvalidSignature, ValueError) as exc:
+            raise PolicyBundleError("Invalid Ed25519 bundle signature") from exc
 
     def verify_and_activate(
         self,
@@ -99,50 +152,50 @@ class PolicyBundleManager:
         expected_tenant_id: str,
         now: Optional[int] = None,
     ) -> SignedPolicyBundle:
-        """Verify Ed25519 signature, org/tenant binding, expiry, offline cap, and anti-rollback."""
         ts = int(time.time()) if now is None else int(now)
-
-        if bundle.org_id != expected_org_id or bundle.tenant_id != expected_tenant_id:
-            raise PolicyBundleError("Bundle org_id/tenant_id does not match target endpoint")
-        if bundle.revoked:
-            raise PolicyBundleError("Bundle is marked revoked")
-        if bundle.signature_alg != "Ed25519" or not bundle.signature:
-            raise PolicyBundleError("Ed25519 signature required")
-        if not (bundle.created_at <= ts < bundle.expires_at):
-            raise PolicyBundleError("Bundle expired or not yet valid")
-        if ts > bundle.created_at + self.offline_cap_seconds:
-            raise PolicyBundleError("Bundle exceeds offline validity cap")
-
-        expected_digest = _policies_digest(bundle)
-        if bundle.content_digest_sha256 != expected_digest:
-            raise PolicyBundleError("Bundle content_digest_sha256 mismatch")
-
         with self._lock:
-            if bundle.issuer_id in self._revoked_issuers:
-                raise PolicyBundleError(f"Issuer {bundle.issuer_id!r} is revoked")
-            key_ref = (bundle.issuer_id, bundle.key_id)
-            if key_ref in self._revoked_keys or key_ref not in self._issuer_keys:
-                raise PolicyBundleError(f"Unknown or revoked issuer key: {key_ref}")
-
-            try:
-                sig_bytes = base64.b64decode(bundle.signature)
-                self._issuer_keys[key_ref].verify(sig_bytes, _signing_payload(bundle))
-            except (InvalidSignature, ValueError) as exc:
-                raise PolicyBundleError("Invalid Ed25519 bundle signature") from exc
-
-            scope_key = (expected_tenant_id, expected_org_id)
-            active = self._active_bundles.get(scope_key)
-            if active is not None:
-                if bundle.policy_version < active.policy_version:
-                    raise PolicyBundleError(
-                        f"Policy rollback rejected: {bundle.policy_version} < {active.policy_version}"
-                    )
-                if bundle.policy_version == active.policy_version and bundle.content_digest_sha256 != active.content_digest_sha256:
+            self._verify_bundle_locked(
+                bundle, expected_org_id=expected_org_id, expected_tenant_id=expected_tenant_id, ts=ts
+            )
+            row = self._conn.execute(
+                "SELECT policy_version, content_digest FROM policy_bundle_hwm WHERE tenant_id=? AND org_id=?",
+                (expected_tenant_id, expected_org_id),
+            ).fetchone()
+            if row is not None:
+                hwm_ver, hwm_dig = int(row[0]), str(row[1])
+                if bundle.policy_version < hwm_ver:
+                    raise PolicyBundleError(f"Policy rollback rejected: {bundle.policy_version} < {hwm_ver}")
+                if bundle.policy_version == hwm_ver and bundle.content_digest_sha256 != hwm_dig:
                     raise PolicyBundleError("Conflicting bundle content at same policy_version")
 
-            self._active_bundles[scope_key] = bundle
-            return bundle
+            self._conn.execute(
+                "INSERT OR REPLACE INTO policy_bundle_hwm VALUES (?, ?, ?, ?)",
+                (expected_tenant_id, expected_org_id, bundle.policy_version, bundle.content_digest_sha256),
+            )
+            self._conn.commit()
+            stored = bundle.model_copy(deep=True)
+            self._active_bundles[(expected_tenant_id, expected_org_id)] = stored
+            return stored.model_copy(deep=True)
 
-    def get_active(self, tenant_id: str, org_id: str) -> Optional[SignedPolicyBundle]:
+    def get_active(
+        self,
+        tenant_id: str,
+        org_id: str,
+        *,
+        now: Optional[int] = None,
+    ) -> Optional[SignedPolicyBundle]:
+        """Re-verify expiry, offline cap, issuer/key revocation, and signature at consumption time."""
+        ts = int(time.time()) if now is None else int(now)
         with self._lock:
-            return self._active_bundles.get((tenant_id, org_id))
+            active = self._active_bundles.get((tenant_id, org_id))
+            if active is None:
+                return None
+            try:
+                self._verify_bundle_locked(active, expected_org_id=org_id, expected_tenant_id=tenant_id, ts=ts)
+            except PolicyBundleError:
+                return None
+            return active.model_copy(deep=True)
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
