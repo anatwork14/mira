@@ -1,4 +1,4 @@
-=== HF01 FINAL DOCKER SCOUT QUICKVIEW (0.8.0-beta.2) ===
+=== HF01 FINAL PINNED DOCKER SCOUT QUICKVIEW (0.8.0-beta.2) ===
 --- khanhan14/mira-proxy:0.8.0-beta.2 ---
     i New version 1.30.0 available (installed version is 1.28.0) at https://github.com/docker/scout-cli
     ...Storing image for indexing
@@ -12,7 +12,7 @@
       Review https://docs.docker.com/build/attestations/slsa-provenance/ for more information.
 
  Target     │  khanhan14/mira-proxy:0.8.0-beta.2  │    0C     1H     4M    29L         
-   digest   │  cd396139ff0e                       │                                    
+   digest   │  72e470dfc41e                       │                                    
  Base image │  python:3.12-slim                   │    0C     0H     6M    27L     2?  
 
 Policy status  FAILED  (4/7 policies met)
@@ -46,7 +46,7 @@ What's next:
       Review https://docs.docker.com/build/attestations/slsa-provenance/ for more information.
 
  Target     │  khanhan14/mira-dashboard:0.8.0-beta.2  │    0C     1H     2M    27L         
-   digest   │  43b626341906                           │                                    
+   digest   │  debc2b2efbac                           │                                    
  Base image │  python:3.12-slim                       │    0C     0H     6M    27L     2?  
 
 Policy status  FAILED  (4/7 policies met)
@@ -80,7 +80,7 @@ What's next:
       Review https://docs.docker.com/build/attestations/slsa-provenance/ for more information.
 
  Target     │  khanhan14/mira-embedding:0.8.0-beta.2  │    0C     1H     2M    27L         
-   digest   │  9abcc6e99624                           │                                    
+   digest   │  7065e5ac19f7                           │                                    
  Base image │  python:3.12-slim                       │    0C     0H     6M    27L     2?  
 
 Policy status  FAILED  (4/7 policies met)
@@ -103,7 +103,10 @@ What's next:
 
 --- khanhan14/mira-demo-target:0.8.0-beta.2 ---
     i New version 1.30.0 available (installed version is 1.28.0) at https://github.com/docker/scout-cli
-    ✓ SBOM of image already cached, 124 packages indexed
+    ...Storing image for indexing
+    ✓ Image stored for indexing
+    ...Indexing
+    ✓ Indexed 124 packages
     ...Evaluating policies
     ✓ Policy evaluation completed
 
@@ -111,7 +114,7 @@ What's next:
       Review https://docs.docker.com/build/attestations/slsa-provenance/ for more information.
 
  Target     │  khanhan14/mira-demo-target:0.8.0-beta.2  │    0C     0H     6M    27L         
-   digest   │  e9818ab983eb                             │                                    
+   digest   │  0f783b204c60                             │                                    
  Base image │  python:3.12-slim                         │    0C     0H     6M    27L     2?  
 
 Policy status  FAILED  (5/7 policies met)
@@ -134,7 +137,10 @@ What's next:
 
 --- khanhan14/mira-demo-client:0.8.0-beta.2 ---
     i New version 1.30.0 available (installed version is 1.28.0) at https://github.com/docker/scout-cli
-    ✓ SBOM of image already cached, 124 packages indexed
+    ...Storing image for indexing
+    ✓ Image stored for indexing
+    ...Indexing
+    ✓ Indexed 124 packages
     ...Evaluating policies
     ✓ Policy evaluation completed
 
@@ -142,7 +148,7 @@ What's next:
       Review https://docs.docker.com/build/attestations/slsa-provenance/ for more information.
 
  Target     │  khanhan14/mira-demo-client:0.8.0-beta.2  │    0C     0H     6M    27L         
-   digest   │  a4563b977624                             │                                    
+   digest   │  bb930b76adc8                             │                                    
  Base image │  python:3.12-slim                         │    0C     0H     6M    27L     2?  
 
 Policy status  FAILED  (5/7 policies met)

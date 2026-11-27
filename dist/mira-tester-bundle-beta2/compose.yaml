@@ -25,7 +25,7 @@ services:
     restart: unless-stopped
 
   mira-embedding:
-    image: khanhan14/mira-embedding:0.8.0-beta.2
+    image: khanhan14/mira-embedding:0.8.0-beta.2@sha256:2ef34ee73759971c719e7dc3a3e8e524032ded0535ae5bb24874d8f85eb457f6
     container_name: mira-embedding
     profiles: ["balanced"]
     user: "10001:10001"
@@ -46,7 +46,7 @@ services:
     restart: unless-stopped
 
   mira-proxy:
-    image: khanhan14/mira-proxy:0.8.0-beta.2
+    image: khanhan14/mira-proxy:0.8.0-beta.2@sha256:8fe56ba072453c3a76388fa083b0742198f0126f38727582410eed3d9afafbdb
     container_name: mira-proxy
     user: "10001:10001"
     cap_drop: ["ALL"]
@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
 
   synthetic-target:
-    image: khanhan14/mira-demo-target:0.8.0-beta.2
+    image: khanhan14/mira-demo-target:0.8.0-beta.2@sha256:5af155d2b4a69e67acfaf5f25cec5590a971391c9f2fb00c75f37a109dab6dc1
     container_name: mira-synthetic-target
     user: "10001:10001"
     cap_drop: ["ALL"]
@@ -98,7 +98,7 @@ services:
     restart: unless-stopped
 
   mira-client:
-    image: khanhan14/mira-demo-client:0.8.0-beta.2
+    image: khanhan14/mira-demo-client:0.8.0-beta.2@sha256:e8a26e4fad9790ce7c1310dd9c70fa28fbca0fd338f28e289036288591e61588
     container_name: mira-lab-client
     user: "10001:10001"
     cap_drop: ["ALL"]
@@ -122,7 +122,7 @@ services:
     restart: unless-stopped
 
   mira-dashboard:
-    image: khanhan14/mira-dashboard:0.8.0-beta.2
+    image: khanhan14/mira-dashboard:0.8.0-beta.2@sha256:bfd6dc7995917bd82dbb5854dffa4138aff0c97fd0918f4ed22a86aae2ec954d
     container_name: mira-dashboard
     user: "10001:10001"
     cap_drop: ["ALL"]

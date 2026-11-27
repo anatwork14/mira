@@ -1,17 +1,17 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
 
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python3.12/ensurepip \
+    && pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1 \
     && pip install --no-cache-dir \
         onnxruntime==1.20.1 \
         tokenizers==0.21.1 \
         numpy==2.2.3 \
-        "fastapi>=0.115.12" \
-        "starlette>=0.49.1" \
+        fastapi==0.165.0 \
+        starlette==1.10.0 \
         uvicorn==0.34.0 \
         pydantic==2.10.6 \
-        "h11>=0.16.0" \
+        h11==0.16.0 \
     && groupadd -g 10001 mira \
     && useradd -u 10001 -g 10001 -m -s /bin/sh mira \
     && mkdir -p /app \

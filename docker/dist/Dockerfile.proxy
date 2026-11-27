@@ -1,14 +1,14 @@
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
 
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends openssl \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1" \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python3.12/ensurepip \
+    && pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1 \
     && pip install --no-cache-dir \
-        "mitmproxy>=11.0.0" \
-        "h11>=0.16.0" \
-        "certifi>=2026.10.19" \
-        "brotli>=1.2.1" \
+        mitmproxy==12.3.1 \
+        h11==0.16.0 \
+        certifi==2026.11.20 \
+        brotli==1.2.1 \
         pydantic==2.10.6 \
     && groupadd -g 10001 mira \
     && useradd -u 10001 -g 10001 -m -s /bin/sh mira \

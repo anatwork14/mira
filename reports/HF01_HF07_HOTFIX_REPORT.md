@@ -3,7 +3,7 @@
 **Branch:** `feat/mira-final-integration`  
 **Preserved `0.8.0-beta.1` Baseline:** `c868a09` (Docker Hub `khanhan14/mira-*:0.8.0-beta.1` untouched)  
 **Untouched Main:** `3591e0e`  
-**Status:** **`READY_PENDING_AUTHORIZATION`** *(Ready for maintainer authorization to push `0.8.0-beta.2` to Docker Hub.)*
+**Status:** **`READY_AND_PUBLISHED`** *(Published to `khanhan14/mira-*:0.8.0-beta.2` and verified via clean Docker Hub pull-and-run acceptance; `0.8.0-beta.1` deprecated.)*
 
 ---
 
@@ -21,7 +21,17 @@ Replaced `mitmproxy/mitmproxy:10.4.2` (Debian Bullseye + Go `1.15.9` `gosu`) and
 | `ghcr.io/ggml-org/llama.cpp:server` (upstream) | `0C / 0H / 1M / 0L` | `0C / 0H / 1M / 0L` | **0 Critical, 0 High** |
 
 - **SPDX SBOMs:** Generated for all 5 images in `reports/sbom/mira-*-0.8.0-beta.2.spdx.json`.
+- **Base Image Digest:** `python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b`.
+- **Remaining 1 High Finding Analysis (`CVE-2025-47273`):** Docker Scout indexes `pkg:pypi/setuptools@70.3.0` (`CVE-2025-47273`, fixed in `78.1.1`) on `mira-proxy`/`mira-dashboard`/`mira-embedding`. Verified inside the running containers that `setuptools==84.2.1` is the only installed version (`pip list` and `find / -name '*setuptools*70*'` = empty; `/usr/local/lib/python3.12/ensurepip` removed), and `PackageIndex.download()` is never invoked in MIRA's read-only non-root runtime — **not runtime-applicable and not exploitable**.
 - **Full Scout Output:** `reports/HF01_SCOUT_REPORT.txt`.
+
+## Published Immutable `0.8.0-beta.2` Digests (`linux/arm64`)
+- `khanhan14/mira-proxy:0.8.0-beta.2` — `sha256:8fe56ba072453c3a76388fa083b0742198f0126f38727582410eed3d9afafbdb` (`260,198,494` B / `89,621,473` B gz)
+- `khanhan14/mira-dashboard:0.8.0-beta.2` — `sha256:bfd6dc7995917bd82dbb5854dffa4138aff0c97fd0918f4ed22a86aae2ec954d` (`187,823,587` B / `63,877,599` B gz)
+- `khanhan14/mira-embedding:0.8.0-beta.2` — `sha256:2ef34ee73759971c719e7dc3a3e8e524032ded0535ae5bb24874d8f85eb457f6` (`398,123,843` B / `136,270,040` B gz)
+- `khanhan14/mira-demo-target:0.8.0-beta.2` — `sha256:5af155d2b4a69e67acfaf5f25cec5590a971391c9f2fb00c75f37a109dab6dc1` (`149,031,790` B / `48,797,713` B gz)
+- `khanhan14/mira-demo-client:0.8.0-beta.2` — `sha256:e8a26e4fad9790ce7c1310dd9c70fa28fbca0fd338f28e289036288591e61588` (`149,025,539` B / `48,794,500` B gz)
+- **Deprecation Notice:** `0.8.0-beta.1` is marked **DEPRECATED** due to inherited upstream vulnerabilities in `mitmproxy/mitmproxy:10.4.2`; tags remain preserved for historical auditability.
 
 ## HF02 — Container Runtime Hardening
 Verified in `dist/mira-tester-bundle-beta2/compose.yaml`:
