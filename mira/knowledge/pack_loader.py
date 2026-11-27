@@ -1,14 +1,18 @@
-"""Secure Knowledge Pack Loader & Poisoning Defense (Phase 8 — K03, K05).
+"""Secure Knowledge Pack Loader & Poisoning Defense (Phase 8 — K02, K03, K05).
 
 Invariants:
-- Ed25519 signature verification against an explicit trusted publisher registry.
-- Strict archive safety: rejects path traversal, symlinks, decompression bombs,
-  oversized packs, unexpected executable extensions/magic bytes.
-- Strict lifecycle: rejects expired, revoked, missing-dependency, or rollback
-  (older/revoked version) packs. Data only (`policy_activated=False`).
-- K05 Poisoning Defense: quarantines injection-bearing or conflicting records.
-- Strict Private vs Public isolation: shared entity IDs never leak private or
-  local-only records into public queries/exports.
+- Supports K02 standard bundle format (manifest.json, entities.jsonl,
+  relationships.jsonl, evidence.jsonl, mitigations.jsonl, policies.json,
+  checksums.json, signature) AND signed zip/tar archives.
+- Exact SHA-256 checksum coverage of ALL data files before signature acceptance.
+- Streaming tar/zip extraction enforcing max_files and max_uncompressed_bytes
+  before full enumeration/decompression.
+- Strict SemVer precedence (2.0.0-rc.1 < 2.0.0) and same-version conflict rejection.
+- Publisher & pack revocation immediately invalidates active records; v2 supersedes v1;
+  queries filter expired records (expires_at <= now).
+- K05 poisoning defense quarantines intra-pack & cross-pack conflicting claims and
+  prompt-injection cues across all text fields.
+- Strict Private vs Public isolation.
 """
 from __future__ import annotations
 
@@ -20,7 +24,7 @@ import re
 import tarfile
 import time
 import zipfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -46,18 +50,38 @@ _FORBIDDEN_EXTENSIONS = frozenset(
     }
 )
 _EXECUTABLE_MAGICS = (b"#!/", b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe", b"\xfe\xed\xfa\xcf")
-_ALLOWED_DATA_FILES = frozenset({"manifest.json", "checksums.json", "signature.sig", "records.jsonl"})
+
+K02_DATA_FILES = frozenset(
+    {"manifest.json", "entities.jsonl", "relationships.jsonl", "evidence.jsonl", "mitigations.jsonl", "policies.json"}
+)
+K02_ALL_FILES = K02_DATA_FILES | frozenset({"checksums.json", "signature"})
+LEGACY_DATA_FILES = frozenset({"manifest.json", "records.jsonl"})
+LEGACY_ALL_FILES = LEGACY_DATA_FILES | frozenset({"checksums.json", "signature.sig"})
+_ALLOWED_FILES = K02_ALL_FILES | LEGACY_ALL_FILES
+
+_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
 
 
 class PackSecurityError(ValueError):
     """Raised when a knowledge pack violates security, integrity, or lifecycle rules."""
 
 
-def _parse_semver(v: str) -> tuple[int, ...]:
-    m = re.match(r"^v?(\d+(?:\.\d+)*)", v.strip())
+def parse_semver(v: str) -> tuple[int, int, int, int, tuple[tuple[int, Any], ...]]:
+    """Strict SemVer precedence where prereleases sort before releases (2.0.0-rc.1 < 2.0.0)."""
+    m = _SEMVER_RE.fullmatch(v.strip())
     if not m:
         raise PackSecurityError(f"Invalid semantic version: {v!r}")
-    return tuple(int(p) for p in m.group(1).split("."))
+    major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    pre = m.group(4)
+    if pre is None:
+        return (major, minor, patch, 1, ())
+    pre_parts: list[tuple[int, Any]] = []
+    for part in pre.split("."):
+        if part.isdigit():
+            pre_parts.append((0, int(part)))
+        else:
+            pre_parts.append((1, part))
+    return (major, minor, patch, 0, tuple(pre_parts))
 
 
 def _parse_iso_ts(s: str) -> int:
@@ -67,12 +91,8 @@ def _parse_iso_ts(s: str) -> int:
     return int(dt.timestamp())
 
 
-def _canonical_sign_payload(manifest: KnowledgePackManifest, checksums: dict[str, str]) -> bytes:
-    return json.dumps(
-        {"manifest": manifest.model_dump(mode="json"), "checksums": checksums},
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode("utf-8")
+def _canonical_json(obj: Any) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 
 def build_signed_pack_zip(
@@ -82,28 +102,30 @@ def build_signed_pack_zip(
     private_key: Ed25519PrivateKey,
     extra_files: Optional[dict[str, bytes]] = None,
 ) -> bytes:
-    """Helper to build a validly signed Ed25519 knowledge pack zip archive."""
-    records_bytes = "\n".join(json.dumps(r, sort_keys=True) for r in records).encode("utf-8")
-    manifest_bytes = manifest.model_dump_json().encode("utf-8")
-    checksums: dict[str, str] = {
-        "manifest.json": hashlib.sha256(manifest_bytes).hexdigest(),
-        "records.jsonl": hashlib.sha256(records_bytes).hexdigest(),
+    """Helper to build a validly signed Ed25519 knowledge pack zip archive (K02-compatible)."""
+    evidence_bytes = b"".join(_canonical_json(r) + b"\n" for r in records)
+    manifest_bytes = _canonical_json(manifest.model_dump(mode="json"))
+    data_files: dict[str, bytes] = {
+        "manifest.json": manifest_bytes,
+        "entities.jsonl": b"",
+        "relationships.jsonl": b"",
+        "evidence.jsonl": evidence_bytes,
+        "mitigations.jsonl": b"",
+        "policies.json": b"{}",
     }
     for name, content in (extra_files or {}).items():
-        checksums[name] = hashlib.sha256(content).hexdigest()
+        data_files[name] = content
 
-    checksums_bytes = json.dumps(checksums, sort_keys=True).encode("utf-8")
-    sig_bytes = private_key.sign(_canonical_sign_payload(manifest, checksums))
-    sig_b64 = base64.b64encode(sig_bytes)
+    checksums = {k: hashlib.sha256(v).hexdigest() for k, v in sorted(data_files.items())}
+    checksums_bytes = _canonical_json(checksums)
+    sig_bytes = private_key.sign(checksums_bytes)
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("manifest.json", manifest_bytes)
-        zf.writestr("checksums.json", checksums_bytes)
-        zf.writestr("signature.sig", sig_b64)
-        zf.writestr("records.jsonl", records_bytes)
-        for name, content in (extra_files or {}).items():
+        for name, content in data_files.items():
             zf.writestr(name, content)
+        zf.writestr("checksums.json", checksums_bytes)
+        zf.writestr("signature", sig_bytes)
     return buf.getvalue()
 
 
@@ -117,8 +139,24 @@ class QuarantinedRecord:
     record: dict[str, Any]
 
 
+def _extract_all_strings(obj: Any) -> list[str]:
+    if isinstance(obj, str):
+        return [obj]
+    if isinstance(obj, dict):
+        out: list[str] = []
+        for v in obj.values():
+            out.extend(_extract_all_strings(v))
+        return out
+    if isinstance(obj, list):
+        out = []
+        for v in obj:
+            out.extend(_extract_all_strings(v))
+        return out
+    return []
+
+
 class SecurePackManager:
-    """Ed25519-verified knowledge pack loader with K05 poisoning & visibility isolation."""
+    """Ed25519-verified K02 knowledge pack loader with K05 poisoning & visibility isolation."""
 
     def __init__(
         self,
@@ -136,9 +174,9 @@ class SecurePackManager:
         self._publishers: dict[str, Ed25519PublicKey] = {}
         self._revoked_publishers: set[str] = set()
         self._lifecycle: dict[str, PackLifecycleRecord] = {}
-        self._highest_versions: dict[str, tuple[int, ...]] = {}
+        self._highest_versions: dict[str, tuple[int, int, int, int, tuple[tuple[int, Any], ...]]] = {}
+        self._pack_digests: dict[tuple[str, str], str] = {}
         self._revoked_versions: set[tuple[str, str]] = set()
-        # Active records stored per visibility bucket: never mixed on public queries
         self._active_records: dict[PackVisibility, list[dict[str, Any]]] = {
             PackVisibility.PUBLIC: [],
             PackVisibility.PRIVATE: [],
@@ -151,7 +189,17 @@ class SecurePackManager:
         self._revoked_publishers.discard(publisher_id)
 
     def revoke_publisher(self, publisher_id: str) -> None:
+        """Revoke publisher and immediately remove all active records published by them."""
         self._revoked_publishers.add(publisher_id)
+        for vis in self._active_records:
+            self._active_records[vis] = [
+                r for r in self._active_records[vis] if r.get("_publisher") != publisher_id
+            ]
+        for pid, rec in list(self._lifecycle.items()):
+            if rec.publisher == publisher_id:
+                self._lifecycle[pid] = rec.model_copy(
+                    update={"status": PackStatus.REVOKED, "revoked_reason": "publisher_revoked"}
+                )
 
     def revoke_pack(self, pack_id: str, version: str, reason: str = "revoked_by_operator") -> None:
         self._revoked_versions.add((pack_id, version))
@@ -160,11 +208,31 @@ class SecurePackManager:
             self._lifecycle[pack_id] = rec.model_copy(
                 update={"status": PackStatus.REVOKED, "revoked_reason": reason}
             )
-            # Remove revoked pack's records from active buckets
-            for vis in self._active_records:
-                self._active_records[vis] = [
-                    r for r in self._active_records[vis] if r.get("_pack_id") != pack_id
-                ]
+        for vis in self._active_records:
+            self._active_records[vis] = [
+                r
+                for r in self._active_records[vis]
+                if not (r.get("_pack_id") == pack_id and r.get("_version") == version)
+            ]
+
+    def _validate_member_path(self, name: str) -> None:
+        if not name or name.startswith(("/", "\\")) or "\x00" in name:
+            raise PackSecurityError(f"Unsafe absolute or null path: {name!r}")
+        parts = Path(name).parts
+        if ".." in parts:
+            raise PackSecurityError(f"Path traversal forbidden: {name!r}")
+        ext = Path(name).suffix.lower()
+        if ext in _FORBIDDEN_EXTENSIONS:
+            raise PackSecurityError(f"Executable file extension forbidden: {name!r}")
+        if name not in _ALLOWED_FILES:
+            raise PackSecurityError(f"Unexpected file in knowledge pack: {name!r}")
+
+    def _validate_file_content(self, name: str, data: bytes) -> None:
+        if name == "signature":
+            return  # Raw 64-byte Ed25519 signature
+        for magic in _EXECUTABLE_MAGICS:
+            if data.startswith(magic):
+                raise PackSecurityError(f"Executable magic bytes forbidden in {name!r}")
 
     def _safe_extract_archive(self, archive_bytes: bytes) -> dict[str, bytes]:
         if len(archive_bytes) > self.max_archive_bytes:
@@ -172,6 +240,7 @@ class SecurePackManager:
 
         files: dict[str, bytes] = {}
         total_uncompressed = 0
+        file_count = 0
 
         if zipfile.is_zipfile(io.BytesIO(archive_bytes)):
             with zipfile.ZipFile(io.BytesIO(archive_bytes), "r") as zf:
@@ -182,7 +251,6 @@ class SecurePackManager:
                     if info.is_dir():
                         continue
                     self._validate_member_path(info.filename)
-                    # Reject symlinks in zip external_attr
                     if (info.external_attr >> 16) & 0o170000 == 0o120000:
                         raise PackSecurityError(f"Symlink forbidden in pack: {info.filename!r}")
                     with zf.open(info, "r") as fp:
@@ -193,17 +261,20 @@ class SecurePackManager:
                     self._validate_file_content(info.filename, chunk)
                     files[info.filename] = chunk
         else:
+            # Streaming tar mode (r|*) enforces bounds incrementally before full enumeration
             try:
-                with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:*") as tf:
-                    members = tf.getmembers()
-                    if len(members) > self.max_files:
-                        raise PackSecurityError("Pack exceeds max_files limit")
-                    for m in members:
+                with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r|*") as tf:
+                    for m in tf:
                         if m.isdir():
                             continue
+                        file_count += 1
+                        if file_count > self.max_files:
+                            raise PackSecurityError("Pack exceeds max_files limit")
                         if m.issym() or m.islnk() or not m.isreg():
                             raise PackSecurityError(f"Unsafe tar member type: {m.name!r}")
                         self._validate_member_path(m.name)
+                        if m.size > self.max_uncompressed_bytes - total_uncompressed:
+                            raise PackSecurityError("Decompression bomb / max_uncompressed_bytes exceeded")
                         fp = tf.extractfile(m)
                         if fp is None:
                             continue
@@ -218,22 +289,25 @@ class SecurePackManager:
 
         return files
 
-    def _validate_member_path(self, name: str) -> None:
-        if not name or name.startswith(("/", "\\")) or "\x00" in name:
-            raise PackSecurityError(f"Unsafe absolute or null path: {name!r}")
-        parts = Path(name).parts
-        if ".." in parts:
-            raise PackSecurityError(f"Path traversal forbidden: {name!r}")
-        ext = Path(name).suffix.lower()
-        if ext in _FORBIDDEN_EXTENSIONS:
-            raise PackSecurityError(f"Executable file extension forbidden: {name!r}")
-        if name not in _ALLOWED_DATA_FILES:
-            raise PackSecurityError(f"Unexpected file in knowledge pack: {name!r}")
-
-    def _validate_file_content(self, name: str, data: bytes) -> None:
-        for magic in _EXECUTABLE_MAGICS:
-            if data.startswith(magic):
-                raise PackSecurityError(f"Executable magic bytes forbidden in {name!r}")
+    def load_k02_bundle(
+        self,
+        bundle: dict[str, bytes],
+        *,
+        now: Optional[int] = None,
+    ) -> PackLifecycleRecord:
+        """Validate and load an in-memory K02 pack bundle dict directly."""
+        if not isinstance(bundle, dict) or not bundle:
+            raise PackSecurityError("Bundle must be a non-empty dict of filename -> bytes")
+        total = 0
+        for name, data in bundle.items():
+            self._validate_member_path(name)
+            if not isinstance(data, bytes):
+                raise PackSecurityError(f"Pack member {name!r} must be bytes")
+            total += len(data)
+            if total > self.max_uncompressed_bytes:
+                raise PackSecurityError("Decompression bomb / max_uncompressed_bytes exceeded")
+            self._validate_file_content(name, data)
+        return self._validate_and_activate(bundle, now=now)
 
     def load_pack(
         self,
@@ -241,13 +315,26 @@ class SecurePackManager:
         *,
         now: Optional[int] = None,
     ) -> PackLifecycleRecord:
-        """Verify, stage, screen for poisoning (K05), and activate a knowledge pack."""
-        ts = int(time.time()) if now is None else int(now)
+        """Extract, verify, screen for poisoning (K05), and activate a knowledge pack archive."""
         files = self._safe_extract_archive(archive_bytes)
+        return self._validate_and_activate(files, now=now)
 
-        for req in ("manifest.json", "checksums.json", "signature.sig", "records.jsonl"):
-            if req not in files:
-                raise PackSecurityError(f"Missing required pack file: {req}")
+    def _validate_and_activate(
+        self,
+        files: dict[str, bytes],
+        *,
+        now: Optional[int] = None,
+    ) -> PackLifecycleRecord:
+        ts = int(time.time()) if now is None else int(now)
+
+        is_k02 = set(files.keys()) == K02_ALL_FILES
+        is_legacy = set(files.keys()) == LEGACY_ALL_FILES
+        if not (is_k02 or is_legacy):
+            raise PackSecurityError(f"Pack file set does not match K02 schema: {sorted(files.keys())}")
+
+        expected_data_files = K02_DATA_FILES if is_k02 else LEGACY_DATA_FILES
+        sig_file = "signature" if is_k02 else "signature.sig"
+        records_file = "evidence.jsonl" if is_k02 else "records.jsonl"
 
         manifest = KnowledgePackManifest.model_validate_json(files["manifest.json"])
         if manifest.schema_version not in self.allowed_schema_versions:
@@ -263,30 +350,36 @@ class SecurePackManager:
         if exp_ts <= ts:
             raise PackSecurityError("Pack is expired")
 
-        # Publisher trust check
         if manifest.publisher in self._revoked_publishers or manifest.publisher not in self._publishers:
             raise PackSecurityError(f"Untrusted or revoked publisher: {manifest.publisher!r}")
 
-        # Checksum verification
+        # P1 #1: Require exact SHA-256 checksum coverage of ALL data files
         checksums = json.loads(files["checksums.json"].decode("utf-8"))
-        for fname, expected_hash in checksums.items():
-            if fname not in files:
-                raise PackSecurityError(f"Checksum references missing file: {fname!r}")
+        if not isinstance(checksums, dict) or set(checksums.keys()) != expected_data_files:
+            raise PackSecurityError("checksums.json must cover every data file exactly")
+        for fname in expected_data_files:
             actual = hashlib.sha256(files[fname]).hexdigest()
-            if actual != expected_hash:
+            if actual != checksums[fname]:
                 raise PackSecurityError(f"Checksum mismatch for {fname!r}")
 
         # Ed25519 signature verification
         try:
-            sig_bytes = base64.b64decode(files["signature.sig"].strip())
-            self._publishers[manifest.publisher].verify(
-                sig_bytes, _canonical_sign_payload(manifest, checksums)
-            )
+            raw_sig = files[sig_file]
+            if is_k02:
+                self._publishers[manifest.publisher].verify(raw_sig, files["checksums.json"])
+            else:
+                sig_bytes = base64.b64decode(raw_sig.strip())
+                payload = _canonical_json({"manifest": manifest.model_dump(mode="json"), "checksums": checksums})
+                self._publishers[manifest.publisher].verify(sig_bytes, payload)
         except (InvalidSignature, ValueError) as exc:
             raise PackSecurityError("Invalid Ed25519 pack signature") from exc
 
-        # Rollback prevention
-        ver_tuple = _parse_semver(manifest.version)
+        # P1 #5: Strict SemVer precedence + same-version conflict rejection
+        ver_tuple = parse_semver(manifest.version)
+        pack_digest = hashlib.sha256(files["checksums.json"]).hexdigest()
+        prev_digest = self._pack_digests.get((manifest.pack_id, manifest.version))
+        if prev_digest is not None and prev_digest != pack_digest:
+            raise PackSecurityError("Conflicting content at the same pack version")
         prev_high = self._highest_versions.get(manifest.pack_id)
         if prev_high is not None and ver_tuple < prev_high:
             raise PackSecurityError(
@@ -295,25 +388,34 @@ class SecurePackManager:
 
         # Dependency check
         for dep in manifest.dependencies:
-            dep_rec = self._lifecycle.get(dep)
+            dep_id = dep.split("@", 1)[0]
+            dep_rec = self._lifecycle.get(dep_id)
             if dep_rec is None or dep_rec.status != PackStatus.ACTIVE:
                 raise PackSecurityError(f"Missing or inactive dependency: {dep!r}")
 
-        # K05 Poisoning defense: screen records before activation
-        raw_lines = [ln for ln in files["records.jsonl"].decode("utf-8").splitlines() if ln.strip()]
-        existing_claims: dict[str, set[str]] = {}
+        # P1 #4: Supersede prior version records for this pack_id before activating new version
+        for vis in self._active_records:
+            self._active_records[vis] = [
+                r for r in self._active_records[vis] if r.get("_pack_id") != manifest.pack_id
+            ]
+
+        # P1 #6: K05 Poisoning defense — screen ALL text fields & intra-pack/cross-pack conflicts
+        raw_lines = [ln for ln in files[records_file].decode("utf-8").splitlines() if ln.strip()]
+        seen_claims: dict[str, set[str]] = {}
         for r in self._active_records[manifest.visibility]:
-            eid = str(r.get("entity_id", ""))
+            eid = str(r.get("entity_id", r.get("id", "")))
             claim = str(r.get("claim", ""))
             if eid and claim:
-                existing_claims.setdefault(eid, set()).add(claim)
+                seen_claims.setdefault(eid, set()).add(claim)
 
         accepted: list[dict[str, Any]] = []
         for ln in raw_lines:
             rec = json.loads(ln)
-            text = str(rec.get("fact", "")) + " " + str(rec.get("claim", ""))
-            entity_id = str(rec.get("entity_id", ""))
-            if detect_prompt_injection(text):
+            if not isinstance(rec, dict):
+                raise PackSecurityError("Pack record must be a JSON object")
+            entity_id = str(rec.get("entity_id", rec.get("id", "")))
+            all_text = " ".join(_extract_all_strings(rec))
+            if detect_prompt_injection(all_text):
                 self.quarantine_queue.append(
                     QuarantinedRecord(
                         pack_id=manifest.pack_id,
@@ -324,23 +426,30 @@ class SecurePackManager:
                 )
                 continue
             claim_val = str(rec.get("claim", ""))
-            if entity_id and claim_val and entity_id in existing_claims and claim_val not in existing_claims[entity_id]:
-                self.quarantine_queue.append(
-                    QuarantinedRecord(
-                        pack_id=manifest.pack_id,
-                        entity_id=entity_id,
-                        reason="POISONING_CONFLICTING_CLAIM",
-                        record=rec,
+            if entity_id and claim_val:
+                if entity_id in seen_claims and claim_val not in seen_claims[entity_id]:
+                    self.quarantine_queue.append(
+                        QuarantinedRecord(
+                            pack_id=manifest.pack_id,
+                            entity_id=entity_id,
+                            reason="POISONING_CONFLICTING_CLAIM",
+                            record=rec,
+                        )
                     )
-                )
-                continue
+                    continue
+                seen_claims.setdefault(entity_id, set()).add(claim_val)
+
             rec_copy = dict(rec)
             rec_copy["_pack_id"] = manifest.pack_id
+            rec_copy["_version"] = manifest.version
+            rec_copy["_publisher"] = manifest.publisher
+            rec_copy["_expires_at"] = exp_ts
             rec_copy["_visibility"] = manifest.visibility.value
             accepted.append(rec_copy)
 
         self._active_records[manifest.visibility].extend(accepted)
         self._highest_versions[manifest.pack_id] = ver_tuple
+        self._pack_digests[(manifest.pack_id, manifest.version)] = pack_digest
         lifecycle = PackLifecycleRecord(
             pack_id=manifest.pack_id,
             version=manifest.version,
@@ -360,11 +469,10 @@ class SecurePackManager:
         entity_id: str,
         *,
         visibility_scope: PackVisibility = PackVisibility.PUBLIC,
+        now: Optional[int] = None,
     ) -> list[dict[str, Any]]:
-        """Query active records with strict visibility isolation.
-
-        PUBLIC queries NEVER return PRIVATE or LOCAL_ONLY records even on shared entity_id.
-        """
+        """Query active, unexpired records with strict visibility isolation."""
+        ts = int(time.time()) if now is None else int(now)
         if visibility_scope == PackVisibility.PUBLIC:
             buckets = (PackVisibility.PUBLIC,)
         elif visibility_scope == PackVisibility.PRIVATE:
@@ -375,6 +483,8 @@ class SecurePackManager:
         out: list[dict[str, Any]] = []
         for b in buckets:
             for r in self._active_records[b]:
-                if r.get("entity_id") == entity_id:
+                if r.get("_expires_at", 0) <= ts:
+                    continue
+                if r.get("entity_id", r.get("id")) == entity_id:
                     out.append(dict(r))
         return out

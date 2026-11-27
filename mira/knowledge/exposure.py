@@ -1,12 +1,14 @@
 """Continuous Exposure Analyzer (Phase 8 — Milestone K07).
 
-Matches newly verified evidence -> reverse relationships -> inventory ->
-compatible historical observations (metadata only, never raw payloads) ->
-ExposureFinding. Strictly distinguishes whitelist, download, installed,
-vulnerability, exposure, and compromise.
+Matches newly verified, active (observed_at <= now < expires_at) evidence ->
+reverse relationships -> inventory -> compatible historical observations
+(metadata only, never raw payloads) -> ExposureFinding.
+Uses normalized SemVer / PEP 440 version comparison and returns UNKNOWN for
+unsupported or incomplete version evidence instead of false NOT_APPLICABLE.
 """
 from __future__ import annotations
 
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -17,6 +19,24 @@ from mira.contracts import (
     ExposureFinding,
     SecurityEvidence,
 )
+
+_NORM_VER_RE = re.compile(r"^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|b|rc|alpha|beta)(\d*))?$")
+
+
+def _normalize_version(ver: str) -> Optional[tuple[int, int, int, str, int]]:
+    """Normalize SemVer / PEP 440 version (e.g. '1.2' == '1.2.0'). Returns None if unsupported."""
+    v = (ver or "").strip().lower()
+    if not v or v == "unknown":
+        return None
+    m = _NORM_VER_RE.fullmatch(v)
+    if not m:
+        return None
+    major = int(m.group(1))
+    minor = int(m.group(2) or 0)
+    patch = int(m.group(3) or 0)
+    pre_tag = m.group(4) or ""
+    pre_num = int(m.group(5) or 0) if pre_tag else 0
+    return (major, minor, patch, pre_tag, pre_num)
 
 
 @dataclass(frozen=True)
@@ -55,10 +75,20 @@ class ContinuousExposureAnalyzer:
     ) -> list[ExposureFinding]:
         """Produce ExposureFindings for affected entities without claiming compromise."""
         ts = int(time.time()) if now is None else int(now)
-        if evidence.verification_state != "verified" or evidence.expires_at <= ts:
+        # P1 #7: Require observed_at <= now < expires_at (reject future-dated or expired evidence)
+        if evidence.verification_state != "verified" or not (evidence.observed_at <= ts < evidence.expires_at):
             return []
 
-        affected_ver_set = {v.strip() for v in affected_versions if v and v.strip()}
+        raw_affected = [v.strip() for v in affected_versions if v and v.strip()]
+        norm_affected: set[tuple[int, int, int, str, int]] = set()
+        affected_unparseable = False
+        for v in raw_affected:
+            nv = _normalize_version(v)
+            if nv is None:
+                affected_unparseable = True
+            else:
+                norm_affected.add(nv)
+
         target_entities = {affected_entity_id}
         if reverse_entity_map and affected_entity_id in reverse_entity_map:
             target_entities.update(reverse_entity_map[affected_entity_id])
@@ -76,23 +106,27 @@ class ContinuousExposureAnalyzer:
                 continue
             matched_entities.add(item.entity_id)
             hist_count = sum(h.observed_count for h in hist_by_entity.get(item.entity_id, ()))
+            norm_item_ver = _normalize_version(item.version)
 
             if item.state == "installed":
-                if affected_ver_set and item.version in affected_ver_set:
+                if norm_item_ver is not None and norm_item_ver in norm_affected:
                     classification = ExposureClassification.CONFIRMED_APPLICABLE
                     mitigation = f"Upgrade or patch installed {item.entity_id}@{item.version}; exposure does not confirm compromise."
-                elif affected_ver_set and item.version != "UNKNOWN":
-                    classification = ExposureClassification.NOT_APPLICABLE
-                    mitigation = f"Installed {item.entity_id}@{item.version} is outside affected versions."
-                else:
+                elif norm_item_ver is None or not norm_affected or affected_unparseable:
+                    # P1 #8: Unsupported/incomplete version evidence -> UNKNOWN (never false NOT_APPLICABLE)
                     classification = ExposureClassification.UNKNOWN
                     mitigation = f"Verify installed version of {item.entity_id} before remediation."
+                else:
+                    classification = ExposureClassification.NOT_APPLICABLE
+                    mitigation = f"Installed {item.entity_id}@{item.version} is outside affected versions."
                 installed_confirmed = True
             else:
-                # whitelisted or downloaded (not confirmed installed)
-                if affected_ver_set and item.version != "UNKNOWN" and item.version not in affected_ver_set:
+                if norm_item_ver is not None and norm_affected and not affected_unparseable and norm_item_ver not in norm_affected:
                     classification = ExposureClassification.NOT_APPLICABLE
                     mitigation = f"{item.state.capitalize()} {item.entity_id}@{item.version} is not in affected versions."
+                elif norm_item_ver is None and not norm_affected:
+                    classification = ExposureClassification.UNKNOWN
+                    mitigation = f"Verify version of {item.state} asset {item.entity_id}."
                 else:
                     classification = ExposureClassification.POTENTIALLY_APPLICABLE
                     mitigation = f"Review {item.state} asset {item.entity_id}; not confirmed installed."
@@ -113,7 +147,6 @@ class ContinuousExposureAnalyzer:
                 )
             )
 
-        # Entities seen only in historical observations (not in current inventory)
         for eid, hlist in hist_by_entity.items():
             if eid in matched_entities:
                 continue

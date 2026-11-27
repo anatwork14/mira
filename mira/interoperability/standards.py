@@ -53,8 +53,18 @@ def export_stix_bundle(
     """
     objects: list[dict[str, Any]] = []
     for rec in records:
-        vis = str(rec.get("visibility", rec.get("_visibility", PackVisibility.PUBLIC.value))).lower()
-        if public_export and vis in _PRIVATE_VISIBILITIES:
+        auth_vis = rec.get("_visibility")
+        decl_vis = rec.get("visibility")
+        if auth_vis is not None and decl_vis is not None and str(auth_vis).lower() != str(decl_vis).lower():
+            raise ValueError(f"Conflicting visibility labels: _visibility={auth_vis!r} vs visibility={decl_vis!r}")
+        # Apply most restrictive visibility; authoritative _visibility can never be weakened
+        vis_candidates = [str(v).lower() for v in (auth_vis, decl_vis) if v is not None]
+        if any(v in _PRIVATE_VISIBILITIES for v in vis_candidates):
+            effective_vis = PackVisibility.LOCAL_ONLY.value if PackVisibility.LOCAL_ONLY.value in vis_candidates else PackVisibility.PRIVATE.value
+        else:
+            effective_vis = vis_candidates[0] if vis_candidates else PackVisibility.PUBLIC.value
+
+        if public_export and effective_vis in _PRIVATE_VISIBILITIES:
             continue
 
         stix_type = str(rec.get("stix_type", "indicator")).lower()
