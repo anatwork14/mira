@@ -1,10 +1,17 @@
 # Changelog
 
-## [0.1.0-rc1] — 2026-11-26
+## [v0.8.0-beta.1] — Candidate (Phase 10 Release Preparation)
+- Consolidated Personal & Enterprise Intelligence Hubs (`/` and `/enterprise`).
+- Expanded software catalog, real-model benchmark verification, CI/CD checks, licensing/SBOM audit, complete public docs, and flagship 5-part demo.
 
-### Added
-- **Shared Contracts (`mira/contracts.py`):** Frozen Pydantic v2 schemas and enums (`ALLOW`/`WARN`/`DENY`, inspection coverage, security categories, receipts, events, trust profiles, resource metrics).
-- **Proxy, Policy & Telemetry (`mira/proxy/`, `mira/policy/`, `mira/storage/`, `docker/`):** Strict URL/host normalizer, bidirectional `MiraProxyAddon`, deterministic `PolicyEngine` with secret-pattern detection, SQLite WAL privacy-preserving `TelemetryStore`, and isolated Docker lab definitions.
-- **AI, Knowledge & Trust (`mira/ai/`, `mira/knowledge/`, `mira/retrieval.py`):** Versioned prompt registry (`security-v1`), bounded `SecurityClassifier`, audited 6-mode `KnowledgeStore`, versioned `KnowledgeIngestor`, and `compute_trust` Dynamic Trust Score.
-- **Adaptive Router & Dashboard (`mira/router.py`, `mira/dashboard/`):** Fast/Smart/Background routing with version-aware cache and 5-page MIRA Intelligence Hub FastAPI dashboard.
-- **Benchmarks & Reports (`benchmarks/`, `reports/`):** 36 frozen synthetic scenarios, reproducible evaluation runner, and security/privacy/performance/retrieval/limitations reports.
+## [v0.7.0-phase9] — Enterprise Trust Intelligence Infrastructure (`e79a36f`)
+- Multi-tenant storage isolation, 9-role RBAC, hierarchical central policy, endpoint enrollment, software governance, Ed25519 signed policy bundles, verifiable security receipts, and 43/43 live Docker qualification.
+
+## [v0.6.0-phase85] — Consolidation & Personal Beta (`38f55fe`)
+- Personal explicit proxy manager, read-only macOS inventory connector, storage lifecycle (`BEGIN EXCLUSIVE` atomic restore), and CLI onboarding.
+
+## [v0.5.0-phase8] — Continuous Security Knowledge Ecosystem (`1cf13eb`)
+- Versioned source registry, K02 Ed25519 knowledge packs, poisoning quarantine, SBOM/exposure analysis, selective trust reassessment, and human feedback workflow.
+
+## [v0.4.0-phase7] — Intent-Aware Agent Security (`3b94fff`)
+- HMAC-SHA256 agent auth, signed task manifests with delegation attenuation, atomic SQLite budgets, IFC, and MCP adapter.

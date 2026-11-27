@@ -1,53 +1,62 @@
 # MIRA — Measurable Intelligence for Risk & Assurance
 
-**Verify before you act. Measure trust continuously.**
+> An open-source, local-first, adaptive trust intelligence proxy that observes, understands, protects, measures, and continuously adapts to the digital activities of humans and AI agents.
 
-MIRA is a proposed local-first intelligent HTTP(S) security proxy for humans and AI agents. It inspects supported requests and responses, uses a lightweight local model with graph-retrieved evidence for selective semantic analysis, applies independent policy, maintains dynamic destination trust profiles, and reports privacy-preserving traffic statistics.
+**Core philosophy:** *Observe everything within the declared enforcement boundary. Compute only what matters. Remember what is useful. Act on verified evidence.*
 
-**Status (2026-11-26): design plus standalone retrieval prototype.** No working runtime, measured performance, enterprise certification, all-device interception or universal prevention claim.
+*(Proposed license: Apache-2.0, pending maintainer release authorization. Current candidate: `v0.8.0-beta.1`.)*
 
-## First build: proxy-first 48-hour sprint
+---
 
-The active design is [PROXY_FIRST_48H.md](docs/PROXY_FIRST_48H.md). It supersedes the previous SafeShare-only sprint.
+## 1. What is MIRA?
+MIRA is a lightweight, local-first intelligent security proxy and trust governance platform. It pairs deterministic policy enforcement with a small local LLM (`Qwen3.5-0.8B`), local multilingual embeddings (`multilingual-e5-small`), and an SQLite-backed Hybrid GraphRAG knowledge engine.
 
-| Component | Proposed implementation |
-|---|---|
-| Networking | mitmproxy forward proxy + Python addon |
-| Demo | Docker isolated client, proxy, local model and synthetic HTTP(S) target |
-| AI | Qwen3.5-0.8B, llama.cpp quantized GGUF, bounded structured prompts |
-| GraphRAG | SQLite exact + BM25 + optional dense cosine + RRF + bounded graph traversal (prototype committed) |
-| Dynamic Trust | Public heuristic, scope, evidence coverage, freshness, overrides |
-| Policy | Deterministic request/response enforcement; model cannot grant permissions |
-| Storage | SQLite, bounded caches, sanitized flow metadata and aggregates |
-| UI | Local dashboard for decisions, trust, traffic and resource measurements |
+## 2. What Problem Does It Solve?
+Traditional proxies rely on static blocklists, while cloud AI security gateways leak private traffic and hallucinate authorization decisions. MIRA inspects traffic locally, retrieves verified evidence before invoking the LLM, never lets LLM output grant permissions, and enforces fail-closed controls for human browsing, software downloads, AI agents, and enterprise pilots.
 
-All supported HTTP(S) traffic in the isolated demo must traverse the proxy. Actual host-wide coverage requires platform-specific routing and enforcement; encrypted/pinned or unsupported traffic may not be inspectable. TLS interception requires authorized client trust of a demo CA. Never install a CA on the host automatically, bypass pinning, or intercept others' traffic without authorization.
+## 3. Core Product Capabilities
+- **Explicit HTTP/HTTPS Proxy Enforcement:** Pre-upstream request blocking (`403`/`423`) and pre-delivery response withholding.
+- **Domain & Software Intelligence:** Resolves software identity, publisher, version, and CVE applicability (`OSV`/`KEV`/`EPSS`).
+- **Temporal Observation Graph:** Detects multi-step attack sequences (e.g., prompt injection followed by outbound secret exfiltration) within bounded session windows.
+- **Intent-Aware AI Agent Governance:** HMAC-SHA256 agent authentication, replay protection, signed `TaskManifest` with delegation attenuation, SQLite `BEGIN IMMEDIATE` atomic resource budgets, information-flow control (`DataClass`), and MCP JSON-RPC 2.0 gating.
+- **Continuous Knowledge Ecosystem:** Ed25519-signed K02 knowledge packs, poisoning quarantine, private/public isolation, continuous exposure analysis, and human-reviewed feedback.
+- **Enterprise Pilot Infrastructure:** Multi-tenant storage isolation, 9-role RBAC, hierarchical non-weakening policy floors, signed policy bundles, and Ed25519-signed hash-linked security receipts.
 
-## Planned demo
+## 4. Architecture
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-A clean request succeeds. A synthetic credential upload to a prohibited destination is blocked before the target receives it. A suspicious response is withheld from the client (upstream effects are not undone). A reviewed evidence update changes the destination trust status and subsequent policy decision. The dashboard records sanitized receipts for both directions. This is a planned scenario, not a test result.
+## 5. Quick Start
+See [QUICKSTART.md](QUICKSTART.md).
 
-## Retrieval prototype
+## 6. Docker Demo
+```bash
+docker compose -f docker/docker-compose.yml up -d
+PYTHONPATH=. .venv/bin/python scripts/run_flagship_demo.py
+```
 
-See [Hybrid GraphRAG research and API](docs/HYBRID_GRAPHRAG.md) and [implementation](mira/retrieval.py). Six search modes, optional local multilingual E5, evidence validity and graph provenance. Eight synthetic unit tests passed on byte-identical retrieval and test files; actual embedding model, Qwen and proxy integration not yet verified.
+## 7. Performance
+- **Live 5-Container Stack RAM:** `~1,065.9 MiB` total (`mira-llm`: `937.9 MiB`, `mira-proxy`: `63.38 MiB`, `mira-dashboard`: `42.64 MiB`).
+- **In-Process Policy & Control-Plane Latency:** Sub-millisecond (`p50 < 1 ms` for deterministic rules, `p99 = 0.609 ms` across 100 simulated enterprise endpoints).
 
-## Design documents
+## 8. Security Evaluation
+- **Unit & Integration Suite:** `338+` tests passing.
+- **Live 5-Container Docker Qualification:** `43/43` cumulative live tests passing across MVP, Software, Temporal, Agent, Knowledge, and Enterprise Pilot suites.
+- See [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [reports/PHASE9_SCIENTIFIC_AUDIT.md](reports/PHASE9_SCIENTIFIC_AUDIT.md).
 
-- [Active 48-hour proxy-first specification](docs/PROXY_FIRST_48H.md): topology, bidirectional pipeline, model/prompt, GraphRAG, trust, storage, acceptance gates.
-- [Earlier product and technical specification](docs/DESIGN.md): historical design; not the active sprint scope.
-- [Earlier SafeShare sprint](docs/48H_SPRINT.md): superseded by proxy-first scope.
-- [Validation principles](docs/VALIDATION.md): earlier broader evaluation plan; active sprint gates are in proxy-first spec.
-- [Open development principles](docs/OPEN_SOURCE.md): licensing proposal, contribution and disclosure expectations.
+## 9. Supported Traffic
+See [docs/COVERAGE_MATRIX.md](docs/COVERAGE_MATRIX.md). Unsupported protocols (QUIC/HTTP3, pinned TLS, non-HTTP TCP/UDP) are explicitly reported rather than silently bypassed.
 
-## Principles
+## 10. Privacy
+Raw credentials, auth headers, cookies, and full traffic payloads are never persisted in telemetry, observation graphs, or security receipts. See [docs/PRIVACY.md](docs/PRIVACY.md).
 
-- Local inference, no cloud model or external telemetry required.
-- No raw request/response bodies, credentials, cookies or private prompts in persistent logs.
-- Distinguish observed, inspected, forwarded, blocked and delivered flows.
-- Explicit policy-as-code; a high trust score never overrides hard rules.
-- Publish model/version, prompt, rules, trust formula, sources, fixtures, tests, results and limitations.
-- Integrate established open tools instead of reimplementing networking and inference.
+## 11. Known Limitations
+See [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
-## Licensing and use
+## 12. Contribution
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Apache-2.0 proposed pending maintainer ownership and third-party terms review. Public visibility alone is not an open-source license. No company/customer data, private configurations, real credentials or unauthorized monitoring. Independent project; no company endorsement. MIRA is not a production DLP, antivirus, universal firewall or guarantee of safety.
+## 13. Responsible Disclosure
+See [SECURITY.md](SECURITY.md).
+
+## 14. Roadmap
+See [docs/ROADMAP.md](docs/ROADMAP.md).

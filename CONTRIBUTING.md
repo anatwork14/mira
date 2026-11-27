@@ -1,10 +1,13 @@
 # Contributing to MIRA
 
-1. Read `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, and `docs/OPEN_SOURCE.md`.
-2. Respect frozen contracts in `mira/contracts.py`. Contract changes require explicit tests in `tests/test_contracts.py`.
-3. Never commit real credentials, private URLs, cookies, or raw traffic dumps.
-4. Run the full test suite before opening a PR:
-   ```bash
-   python3 -m pytest tests/ -v
-   ```
-5. Clearly distinguish implemented/tested behavior from proposed or unverified behavior.
+Thank you for your interest in contributing to MIRA.
+
+## Development Principles
+1. **Fail-Closed Security:** LLM outputs (`SecurityAssessment`, `IntentAssessment`) are strictly advisory and must never grant permissions or weaken `DENY`/`WARN`.
+2. **Privacy First:** Never log or persist raw credentials, authorization headers, cookies, or full traffic payloads.
+3. **No Silent Mock Substitutions:** Unit tests may use isolated temp DBs or offline fallbacks, but release qualification must verify actual runtime components.
+
+## Running Checks Before a Pull Request
+```bash
+bash scripts/ci_check.sh
+```

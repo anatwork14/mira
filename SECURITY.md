@@ -1,14 +1,12 @@
-# Security Policy
+# Security Policy & Responsible Disclosure
 
 ## Reporting a Vulnerability
+If you discover a security vulnerability in MIRA, please do **not** open a public GitHub issue with exploit details.
 
-Please report suspected security vulnerabilities privately via GitHub Private Vulnerability Reporting on `https://github.com/anatwork14/mira` or by contacting the repository maintainer.
+- Contact the maintainers privately via GitHub Security Advisories for `anatwork14/mira`.
+- Include reproduction steps, affected component/commit, and impact assessment.
 
-When reporting, include:
-- Reproducible synthetic test steps (never include real credentials or private traffic).
-- Affected branch/commit and component.
-- Expected vs. observed security boundary behavior.
-
-## Security Boundaries
-
-MIRA is an open-source research and engineering proxy. It is not a certified enterprise SWG, endpoint AV, or universal firewall. See `reports/KNOWN_LIMITATIONS.md` and `docs/VALIDATION.md` for declared boundaries.
+## Scope & Trust Boundaries
+- MIRA enforces explicit HTTP/HTTPS proxy traffic and controlled Agent/MCP adapters.
+- Bypassing pinned TLS or intercepting non-HTTP/QUIC traffic without platform authorization is intentionally unsupported.
+- Internal agent cross-reviews documented in `reports/` are engineering audits, not external third-party certifications.
