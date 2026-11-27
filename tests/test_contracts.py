@@ -46,6 +46,17 @@ from mira.contracts import (
     TaskManifest,
     ToolActionReceipt,
     ToolActionRequest,
+    ExposureClassification,
+    ExposureFinding,
+    FeedbackState,
+    FeedbackType,
+    KnowledgePackManifest,
+    KnowledgeSourceSpec,
+    PackLifecycleRecord,
+    PackStatus,
+    PackVisibility,
+    SecurityFeedback,
+    TrustChangeEvent,
 )
 
 
@@ -212,6 +223,64 @@ class ContractTests(unittest.TestCase):
         tar = ToolActionRequest(request_id="req-1", agent_id="agent-researcher", task_id="task-1", tool_name="http_fetch", target_host="docs.local", data_class=DataClass.PUBLIC)
         trec = ToolActionReceipt(receipt_id="rcpt-1", request_id="req-1", task_id="task-1", agent_id="agent-researcher", tool_name="http_fetch", decision=Decision.ALLOW, executed=True, data_class=DataClass.PUBLIC, timestamp=107)
         for model in (ap, rb, bu, br, tm, ia, tar, trec):
+            reloaded = type(model).model_validate_json(model.model_dump_json())
+            self.assertEqual(reloaded, model)
+
+    def test_phase8_knowledge_ecosystem_contracts_roundtrip(self):
+        ks = KnowledgeSourceSpec(
+            source_id="osv-dev",
+            source_type="vulnerability_feed",
+            official_endpoint="https://api.osv.dev/v1",
+            license="CC-BY-4.0",
+            redistribution_rights="public",
+            supported_entity_types=["software", "vulnerability"],
+        )
+        kpm = KnowledgePackManifest(
+            pack_id="mira.example.security",
+            version="1.0.0",
+            publisher="mira-trusted-pub",
+            visibility=PackVisibility.PUBLIC,
+            license="Apache-2.0",
+            created_at="2026-11-27T00:00:00Z",
+            expires_at="2027-11-27T00:00:00Z",
+            supported_entity_types=["domain", "software", "vulnerability", "threat"],
+        )
+        plr = PackLifecycleRecord(
+            pack_id="mira.example.security",
+            version="1.0.0",
+            publisher="mira-trusted-pub",
+            status=PackStatus.ACTIVE,
+            signature_verified=True,
+        )
+        ef = ExposureFinding(
+            finding_id="exp-1",
+            evidence_id="ev-1",
+            entity_id="sw:demo-cli@1.2.3",
+            classification=ExposureClassification.CONFIRMED_APPLICABLE,
+            installed_confirmed=True,
+            recommended_mitigation="Upgrade to 1.2.4",
+            created_at=100,
+        )
+        tce = TrustChangeEvent(
+            event_id="tce-1",
+            scope="sw:demo-cli@1.2.3",
+            previous_status=TrustStatus.UNKNOWN,
+            new_status=TrustStatus.HIGH_CONCERN,
+            reason_code="VERIFIED_CVE_APPLICABLE",
+            evidence_id="ev-1",
+            knowledge_revision=2,
+            timestamp=101,
+        )
+        sf = SecurityFeedback(
+            feedback_id="fb-1",
+            feedback_type=FeedbackType.FALSE_POSITIVE,
+            target_scope="domain:docs.local",
+            reason="Verified benign internal docs",
+            state=FeedbackState.PENDING_REVIEW,
+            created_at=102,
+            updated_at=102,
+        )
+        for model in (ks, kpm, plr, ef, tce, sf):
             reloaded = type(model).model_validate_json(model.model_dump_json())
             self.assertEqual(reloaded, model)
 

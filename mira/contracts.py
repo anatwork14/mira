@@ -786,4 +786,171 @@ class ToolActionReceipt(BaseModel):
     timestamp: int = 0
 
 
+# ---------------------------------------------------------------------------
+# Phase 8: Continuous Security Knowledge Ecosystem Contracts (K00-K11)
+# ---------------------------------------------------------------------------
+
+
+class PackVisibility(str, Enum):
+    """Visibility and isolation scope for knowledge packs (K02)."""
+
+    PUBLIC = "public"
+    PRIVATE = "private"
+    LOCAL_ONLY = "local-only"
+
+
+class PackStatus(str, Enum):
+    """Lifecycle status for imported knowledge packs (K03)."""
+
+    STAGED = "STAGED"
+    ACTIVE = "ACTIVE"
+    EXPIRED = "EXPIRED"
+    REVOKED = "REVOKED"
+    REJECTED = "REJECTED"
+
+
+class ExposureClassification(str, Enum):
+    """Continuous exposure applicability classification (K07)."""
+
+    CONFIRMED_APPLICABLE = "CONFIRMED_APPLICABLE"
+    POTENTIALLY_APPLICABLE = "POTENTIALLY_APPLICABLE"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    UNKNOWN = "UNKNOWN"
+
+
+class FeedbackType(str, Enum):
+    """Structured security feedback categories (K09)."""
+
+    FALSE_POSITIVE = "FALSE_POSITIVE"
+    MISSED_RISK = "MISSED_RISK"
+    INCORRECT_ENTITY = "INCORRECT_ENTITY"
+    INCORRECT_VERSION = "INCORRECT_VERSION"
+    STALE_EVIDENCE = "STALE_EVIDENCE"
+    INCORRECT_POLICY_SCOPE = "INCORRECT_POLICY_SCOPE"
+    INCORRECT_REMEDIATION = "INCORRECT_REMEDIATION"
+    KNOWLEDGE_CONFLICT = "KNOWLEDGE_CONFLICT"
+
+
+class FeedbackState(str, Enum):
+    """Review workflow states for security feedback (K09)."""
+
+    SUBMITTED = "SUBMITTED"
+    PENDING_REVIEW = "PENDING_REVIEW"
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+    SUPERSEDED = "SUPERSEDED"
+
+
+class KnowledgeSourceSpec(BaseModel):
+    """Versioned metadata for an intelligence source in the registry (K01)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: str
+    source_type: str
+    official_endpoint: str
+    auth_required: bool = False
+    license: str
+    redistribution_rights: str = "restricted"
+    supported_entity_types: list[str] = Field(default_factory=list)
+    refresh_interval_seconds: int = 3600
+    freshness_ttl_seconds: int = 86400
+    verification_method: str = "tls+checksum"
+    authority_weight: float = 0.5
+    applicability_semantics: str = "explicit"
+    schema_version: int = 1
+    last_success_at: Optional[int] = None
+    failure_state: Optional[str] = None
+
+
+class KnowledgePackManifest(BaseModel):
+    """Standardized versioned knowledge pack manifest (K02). Data only, never executable."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pack_id: str
+    version: str
+    schema_version: int = 1
+    publisher: str
+    visibility: PackVisibility = PackVisibility.PUBLIC
+    license: str
+    created_at: str
+    expires_at: str
+    dependencies: list[str] = Field(default_factory=list)
+    supported_entity_types: list[str] = Field(default_factory=list)
+    revoked: bool = False
+    signature_alg: str = "Ed25519"
+
+
+class PackLifecycleRecord(BaseModel):
+    """Tracked lifecycle record for an imported knowledge pack (K03)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pack_id: str
+    version: str
+    publisher: str
+    visibility: PackVisibility = PackVisibility.PUBLIC
+    status: PackStatus = PackStatus.STAGED
+    signature_verified: bool = False
+    activated_at: Optional[int] = None
+    expires_at: Optional[int] = None
+    revoked_reason: str = ""
+    policy_activated: Literal[False] = False
+
+
+class ExposureFinding(BaseModel):
+    """Continuous exposure analysis finding (K07). Never retains raw payloads."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    finding_id: str
+    evidence_id: str
+    entity_id: str
+    resource_id: str = ""
+    classification: ExposureClassification = ExposureClassification.UNKNOWN
+    observed_history_count: int = 0
+    installed_confirmed: bool = False
+    trust_reassessed: bool = False
+    recommended_mitigation: str = ""
+    created_at: int = 0
+
+
+class TrustChangeEvent(BaseModel):
+    """Selective event-driven trust reassessment audit record (K08)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: str
+    scope: str
+    previous_status: TrustStatus
+    new_status: TrustStatus
+    reason_code: str
+    evidence_id: str = ""
+    knowledge_revision: int = 0
+    timestamp: int = 0
+
+
+class SecurityFeedback(BaseModel):
+    """Reviewable security feedback record (K09). Never directly mutates policy or trust."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    feedback_id: str
+    feedback_type: FeedbackType
+    target_scope: str
+    entity_id: str = ""
+    reason: str
+    submitted_by: str = "operator"
+    state: FeedbackState = FeedbackState.SUBMITTED
+    reviewer: Optional[str] = None
+    review_reason: str = ""
+    previous_state: Optional[str] = None
+    new_state: Optional[str] = None
+    knowledge_revision: int = 0
+    created_at: int = 0
+    updated_at: int = 0
+
+
+
 
