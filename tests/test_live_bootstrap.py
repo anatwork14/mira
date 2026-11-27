@@ -110,3 +110,36 @@ def test_dashboard_live_endpoints_and_catalog(tmp_path: Path) -> None:
 def test_try_init_local_e5_graceful_fallback() -> None:
     assert try_init_local_e5(None) is None
     assert try_init_local_e5("/nonexistent/e5/path") is None
+
+
+def test_p1_explicit_modes_and_degraded_reason(tmp_path: Path) -> None:
+    db_path = tmp_path / "knowledge.db"
+    store = KnowledgeStore(str(db_path))
+    try:
+        bootstrap_operational_knowledge(store, now=1_700_000_000, selective_embeddings=True)
+        res = store.search(
+            query="verify download signature",
+            keys=["software:python"],
+            scope="demo",
+            mode="hybrid_graph",
+            top_k=5,
+            now=1_700_000_005,
+        )
+        assert res["requested_mode"] == "hybrid_graph"
+        assert res["effective_mode"] == "exact_lexical_graph"
+        assert res["semantic_status"] == "unavailable"
+        assert res["embedding_invoked"] is False
+        assert res["degraded_reason"] == "EMBEDDING_RUNTIME_UNAVAILABLE"
+
+        sem_res = store.search(
+            query="verify download signature",
+            scope="demo",
+            mode="semantic",
+            top_k=3,
+            now=1_700_000_005,
+        )
+        assert sem_res["requested_mode"] == "semantic"
+        assert sem_res["effective_mode"] == "unavailable"
+        assert sem_res["degraded_reason"] == "EMBEDDING_RUNTIME_UNAVAILABLE"
+    finally:
+        store.close()

@@ -20,8 +20,28 @@ DEFAULT_E5_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 DEFAULT_TTL_SECONDS = 86400 * 30
 
 
-def try_init_local_e5(model_path: Optional[str], *, revision: str = DEFAULT_E5_REVISION):
-    """Initialize LocalE5 when model directory and local ML runtime are available."""
+def try_init_local_e5(
+    model_path: Optional[str],
+    *,
+    revision: str = DEFAULT_E5_REVISION,
+    embedding_endpoint: Optional[str] = None,
+):
+    """Initialize RemoteE5 (if internal service healthy) or LocalE5 when available."""
+    import os
+
+    endpoint = embedding_endpoint or os.environ.get("MIRA_EMBEDDING_ENDPOINT")
+    if endpoint:
+        try:
+            from mira.embedding import RemoteE5
+
+            client = RemoteE5(endpoint, revision=revision)
+            for _ in range(30):
+                h = client.health()
+                if h and h.get("status") == "ok" and h.get("model_revision") == revision:
+                    return client
+                time.sleep(0.5)
+        except Exception:
+            pass
     if not model_path or not Path(model_path).is_dir():
         return None
     try:
@@ -37,6 +57,7 @@ def bootstrap_operational_knowledge(
     *,
     now: Optional[int] = None,
     ttl_seconds: int = DEFAULT_TTL_SECONDS,
+    selective_embeddings: bool = True,
 ) -> dict[str, int]:
     """Idempotently populate KnowledgeStore with reviewed fixtures + ReviewedSoftwareCatalog."""
     now_ts = int(time.time()) if now is None else int(now)
@@ -91,6 +112,7 @@ def bootstrap_operational_knowledge(
                     exact_keys=exact_keys,
                     entities=[sw["entity_id"], sw["publisher_id"]],
                     edges=edges,
+                    embed=not selective_embeddings,
                 )
                 sw_added += 1
 
@@ -113,11 +135,27 @@ def bootstrap_operational_knowledge(
             catalog.close()
 
     rev = store.db.execute("SELECT version FROM revision WHERE id=1").fetchone()[0]
+    backfilled = 0
+    if store.embedder is not None:
+        from mira.retrieval import pack, unit
+
+        rows = store.db.execute(
+            "SELECT id, text FROM evidence WHERE (id LIKE 'synthetic-%' OR id LIKE 'catalog:guidance:%') AND (vector IS NULL OR model_id IS NULL)"
+        ).fetchall()
+        for row in rows:
+            vec = pack(unit(store.embedder.encode(row["text"], query=False)))
+            with store.transaction():
+                store.db.execute(
+                    "UPDATE evidence SET model_id=?, vector=? WHERE id=?",
+                    (store.embedder.model_id, vec, row["id"]),
+                )
+            backfilled += 1
     return {
         "knowledge_revision": int(rev),
         "synthetic_added": synth_added,
         "software_added": sw_added,
         "guidance_added": guidance_added,
+        "embeddings_backfilled": backfilled,
     }
 
 

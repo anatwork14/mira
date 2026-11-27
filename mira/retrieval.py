@@ -178,7 +178,7 @@ class KnowledgeStore:
         self.db.close()
 
     @serialized
-    def ingest(self, ev: Evidence, *, exact_keys=(), entities=(), edges=()):
+    def ingest(self, ev: Evidence, *, exact_keys=(), entities=(), edges=(), embed=True):
         """Trusted/reviewed ingestion only. Replace one evidence record atomically."""
         if type(ev.verified) is not bool or ev.observed_at < 0 or not ev.id or not ev.scope or not ev.source or not ev.text or len(ev.text)>8192 or ev.observed_at>=ev.expires_at:
             raise ValueError("invalid evidence")
@@ -193,13 +193,14 @@ class KnowledgeStore:
             attached.update((src,dst))
         if len(attached)>64 or len(relations)>64:
             raise ValueError("evidence graph budget exceeded")
-        vector = pack(unit(self.embedder.encode(ev.text, query=False))) if self.embedder else None
+        should_embed = bool(self.embedder and embed)
+        vector = pack(unit(self.embedder.encode(ev.text, query=False))) if should_embed else None
         with self.transaction():
             self.db.execute("DELETE FROM evidence_fts WHERE id=?", (ev.id,))
             self.db.execute("DELETE FROM evidence WHERE id=?", (ev.id,))
             self.db.execute("INSERT INTO evidence VALUES(?,?,?,?,?,?,?,?,?)",
                             (ev.id,ev.scope,ev.text,ev.source,ev.observed_at,ev.expires_at,int(ev.verified),
-                             self.embedder.model_id if self.embedder else None,vector))
+                             self.embedder.model_id if should_embed else None,vector))
             self.db.execute("INSERT INTO evidence_fts VALUES(?,?)",(ev.id,ev.text))
             self.db.executemany("INSERT INTO entity VALUES(?,?,?)",
                                 [(k,ev.id,int(k in exact)) for k in sorted(attached)])
@@ -241,7 +242,20 @@ class KnowledgeStore:
                 except Exception:
                     dense_status = "unavailable"
         if mode=="semantic" and dense_status!="ready":
-            return {"hits":[],"direct_matches":[],"semantic_status":dense_status,"graph_truncated":False,"version":None}
+            return {
+                "hits": [],
+                "direct_matches": [],
+                "requested_mode": mode,
+                "effective_mode": "unavailable",
+                "semantic_status": dense_status,
+                "embedding_backend": getattr(self.embedder, "_backend", None) if self.embedder else None,
+                "model_revision": self.embedder.model_id if self.embedder else None,
+                "embedding_invoked": False,
+                "graph_expanded": False,
+                "graph_truncated": False,
+                "degraded_reason": "EMBEDDING_RUNTIME_UNAVAILABLE" if dense_status == "unavailable" else f"EMBEDDING_{dense_status.upper()}",
+                "version": None,
+            }
         with self.db:
             self.db.execute("BEGIN")
             return self._search(query,keys,scope,mode,top_k,now,hops,max_nodes,max_vector_rows,min_cosine,vector,dense_status)
@@ -346,7 +360,35 @@ class KnowledgeStore:
                          "graph_path":paths[eid],"rank_score":ranks[eid]})
         # Exact matches are returned separately and never silently truncated by top_k.
         direct=[{"id":eid,"keys":sorted(matched[eid])} for eid in exact] if mode not in {"lexical","semantic"} else []
-        return {"hits":hits,"direct_matches":direct,"semantic_status":dense_status,"graph_truncated":bool(truncated),"version":version}
+        embedding_invoked = vector is not None
+        dense_ok = dense_status in {"ready", "partial_index"}
+        if mode in {"hybrid", "hybrid_graph"}:
+            if dense_ok:
+                effective_mode = mode
+                degraded_reason = None
+            else:
+                effective_mode = "exact_lexical_graph" if mode == "hybrid_graph" else "exact_lexical"
+                degraded_reason = "EMBEDDING_RUNTIME_UNAVAILABLE" if dense_status == "unavailable" else f"EMBEDDING_{dense_status.upper()}"
+        elif mode == "semantic":
+            effective_mode = "semantic" if dense_ok else "unavailable"
+            degraded_reason = None if dense_ok else ("EMBEDDING_RUNTIME_UNAVAILABLE" if dense_status == "unavailable" else f"EMBEDDING_{dense_status.upper()}")
+        else:
+            effective_mode = mode
+            degraded_reason = None
+        return {
+            "hits": hits,
+            "direct_matches": direct,
+            "requested_mode": mode,
+            "effective_mode": effective_mode,
+            "semantic_status": dense_status,
+            "embedding_backend": getattr(self.embedder, "_backend", None) if self.embedder else None,
+            "model_revision": self.embedder.model_id if self.embedder else None,
+            "embedding_invoked": embedding_invoked,
+            "graph_expanded": bool(mode in {"graph", "hybrid_graph"} and any("graph" in h["channels"] for h in hits)),
+            "graph_truncated": bool(truncated),
+            "degraded_reason": degraded_reason,
+            "version": version,
+        }
 
 
 def context_cards(result, *, max_chars=1200):

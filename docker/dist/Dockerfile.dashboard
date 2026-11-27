@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+RUN pip install --no-cache-dir fastapi==0.115.6 uvicorn==0.34.0 pydantic==2.10.6
+
+WORKDIR /app
+COPY mira /app/mira
+COPY docker/dashboard/run_dashboard.py /app/docker/dashboard/run_dashboard.py
+
+ENV PYTHONPATH=/app \
+    MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db \
+    MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db \
+    DASHBOARD_HOST=0.0.0.0 \
+    DASHBOARD_PORT=8088
+
+CMD ["python3", "/app/docker/dashboard/run_dashboard.py"]

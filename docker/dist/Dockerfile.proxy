@@ -1,0 +1,16 @@
+FROM mitmproxy/mitmproxy:10.4.2
+
+RUN pip install --no-cache-dir pydantic==2.10.6
+
+WORKDIR /app
+COPY mira /app/mira
+COPY docker/proxy/mitm_entry.py /app/docker/proxy/mitm_entry.py
+COPY docker/ca/generate_demo_ca.sh /app/docker/ca/generate_demo_ca.sh
+
+ENV PYTHONPATH=/app \
+    MIRA_MITMPROXY_LOAD=1 \
+    MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db \
+    MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db
+
+ENTRYPOINT ["/bin/sh", "-c"]
+CMD ["if [ ! -f /certs/mira-demo-ca.crt ]; then OUT_DIR=/certs bash /app/docker/ca/generate_demo_ca.sh; fi && mkdir -p /tmp/mitmproxy && cp /certs/mitmproxy/* /tmp/mitmproxy/ && exec mitmdump --listen-host 0.0.0.0 --listen-port 8080 --set confdir=/tmp/mitmproxy --set ssl_verify_upstream_trusted_ca=/certs/mira-demo-ca.crt -s /app/docker/proxy/mitm_entry.py"]

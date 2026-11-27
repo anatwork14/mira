@@ -1,0 +1,31 @@
+{
+  "version": "0.8.0-beta.1",
+  "arch": "arm64",
+  "images": [
+    {
+      "image": "mira-proxy:0.8.0-beta.1",
+      "id": "sha256:1b5104a55770e824910316bcf23da93592d0c8f6ef75f2aab383c673f56edc6d",
+      "uncompressed_bytes": 264499300
+    },
+    {
+      "image": "mira-dashboard:0.8.0-beta.1",
+      "id": "sha256:194e5bcb5de4731a236aa6d5d9f3016459af5cca0ca16349ff2781df9c71c517",
+      "uncompressed_bytes": 177096779
+    },
+    {
+      "image": "mira-embedding:0.8.0-beta.1",
+      "id": "sha256:eed3aa22f938a900d53a19738797efabb69e4f8e180a7a2b1139add7efa2ff17",
+      "uncompressed_bytes": 397095471
+    },
+    {
+      "image": "mira-demo-target:0.8.0-beta.1",
+      "id": "sha256:a3154959a0becd3801a5d7ecf3226171906e9bd3881578ceec486e5d0b05e683",
+      "uncompressed_bytes": 150247215
+    },
+    {
+      "image": "mira-demo-client:0.8.0-beta.1",
+      "id": "sha256:5facd609e10b35e9d904b634e9823aaadfad64cb2d3fffc893f2479df2aa0b21",
+      "uncompressed_bytes": 150240964
+    }
+  ]
+}

@@ -236,8 +236,15 @@ class RetrievalResult(BaseModel):
 
     hits: list[RetrievalHit] = Field(default_factory=list)
     direct_matches: list[dict] = Field(default_factory=list)
+    requested_mode: Optional[str] = None
+    effective_mode: Optional[str] = None
     semantic_status: str = "unavailable"
+    embedding_backend: Optional[str] = None
+    model_revision: Optional[str] = None
+    embedding_invoked: bool = False
+    graph_expanded: bool = False
     graph_truncated: bool = False
+    degraded_reason: Optional[str] = None
     version: Optional[int] = None
     latency_ms: float = 0.0
 

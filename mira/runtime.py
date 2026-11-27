@@ -240,6 +240,8 @@ def create_live_dashboard_app(
                 "embedded_evidence_count": emb_cnt,
                 "revoked_evidence_count": revoked_cnt,
                 "e5_status": "ready" if embedder is not None else "unavailable",
+                "embedding_backend": getattr(embedder, "_backend", None) if embedder is not None else None,
+                "model_revision": embedder.model_id if embedder is not None else None,
                 "database_size_bytes": Path(kb_path).stat().st_size,
             }
         except Exception:
