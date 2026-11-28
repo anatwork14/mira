@@ -392,7 +392,12 @@ def _build_m37_addon() -> SoftwareAwareMiraAddon:
             require_artifact_verification=False,
         )
     )
-    obs_graph = ObservationGraph("/var/lib/mira/observation_graph.db", window_seconds=300, max_observations_per_session=64, max_sessions=256)
+    obs_graph = ObservationGraph(
+        os.environ.get("MIRA_OBSERVATION_GRAPH_DB", "/var/lib/mira/observation_graph.db"),
+        window_seconds=300,
+        max_observations_per_session=64,
+        max_sessions=256,
+    )
     sess_mgr = SessionManager(controlled_clients={"mira-lab-client"}, ttl_seconds=300)
     temporal_hooks = TemporalProxyHooks(session_manager=sess_mgr, observation_graph=obs_graph)
     seq_detector = SequenceDetector(window_seconds=300, signal_ttl=120)

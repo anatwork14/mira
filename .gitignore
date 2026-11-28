@@ -15,3 +15,5 @@ extension/dist/
 native/target/
 desktop/src-tauri/target/
 dist/native/
+dist/native-full/
+.build/
