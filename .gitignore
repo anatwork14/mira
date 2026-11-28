@@ -14,3 +14,4 @@ extension/node_modules/
 extension/dist/
 native/target/
 desktop/src-tauri/target/
+dist/native/
