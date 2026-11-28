@@ -630,12 +630,13 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
         from mira.ai.trust import compute_trust
         from mira.contracts import Direction, InspectionStatus, SecurityObservation, TrafficFeatures
         from mira.knowledge.live_bootstrap import query_hybrid_trust_evidence
-        from mira.policy.engine import PolicyEngine, redact_secrets
+        from mira.policy.engine import PolicyEngine, redact_secrets, sanitize_for_retrieval
         from mira.proxy.normalizer import canonicalize_url
 
         norm = canonicalize_url(req.url)
         direction = Direction.RESPONSE if req.direction.upper() == "RESPONSE" else Direction.REQUEST
         redacted = redact_secrets(req.body_text)
+        retrieval_safe_text = sanitize_for_retrieval(req.body_text)
         feats = TrafficFeatures(
             flow_id="lab-sandbox",
             direction=direction,
@@ -666,7 +667,7 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
         try:
             if store is not None:
                 ev_records, ev_provenance, kb_rev = query_hybrid_trust_evidence(
-                    store, norm.canonical_origin or norm.canonical_host, redacted[:256]
+                    store, norm.canonical_origin or norm.canonical_host, retrieval_safe_text[:256]
                 )
         finally:
             if owned and store is not None:

@@ -232,7 +232,7 @@ def query_trust_evidence(
         records.append(
             SecurityEvidence(
                 evidence_id=hit["id"],
-                scope=origin_or_url,
+                scope=host or origin_or_url,
                 source=hit["source"],
                 source_reference=f"knowledge:{hit['id']}",
                 observed_at=int(hit["observed_at"]),
@@ -273,11 +273,20 @@ def query_hybrid_trust_evidence(
     res = store.search(
         query=search_q,
         keys=keys,
-        scope="demo",
+        scope=host or "demo",
         mode="hybrid_graph",
         top_k=5,
         now=now_ts,
     )
+    if not res.get("hits") and host:
+        res = store.search(
+            query=search_q,
+            keys=keys,
+            scope="demo",
+            mode="hybrid_graph",
+            top_k=5,
+            now=now_ts,
+        )
     kv = int(res.get("version") or 0)
     records: list[SecurityEvidence] = []
     provenance: list[dict[str, Any]] = []
@@ -286,7 +295,10 @@ def query_hybrid_trust_evidence(
         exact_list = [str(k).lower() for k in hit.get("exact_keys", [])]
         exact_k = " ".join(exact_list)
         host_matched = bool(host and any(k in exact_list for k in (f"domain:{host}", f"origin:{parsed.scheme}://{parsed.netloc}")))
-        if host_matched and ("threat:" in exact_k or "malicious" in text_lower or "phishing" in text_lower or "exfil" in text_lower):
+        if host_matched and (
+            "threat:" in exact_k
+            or any(w in text_lower for w in ("malicious", "malware", "phishing", "exfil", "severity=critical", "severity=high", "vulnerable", "revoked"))
+        ):
             signed_val, rel, ver_state = -0.9, 0.9, "verified"
         elif host_matched and ("official_url=http" in text_lower or "legitimate" in text_lower):
             signed_val, rel, ver_state = 0.5, 0.85, "verified"
@@ -296,7 +308,7 @@ def query_hybrid_trust_evidence(
         records.append(
             SecurityEvidence(
                 evidence_id=hit["id"],
-                scope=origin_or_url,
+                scope=host or origin_or_url,
                 source=hit["source"],
                 source_reference=f"knowledge:{hit['id']}",
                 observed_at=int(hit["observed_at"]),

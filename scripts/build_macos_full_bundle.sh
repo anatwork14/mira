@@ -2,9 +2,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT_DIR="$ROOT/dist/native-full"
+OUT_DIR="$ROOT/dist/${MIRA_BUNDLE_SUBDIR:-native-full}"
 APP_DIR="$OUT_DIR/MIRA.app"
-DMG_PATH="$OUT_DIR/MIRA-0.9.0-desktop-preview-full-macos-arm64.dmg"
+DMG_PATH="$OUT_DIR/${MIRA_DMG_NAME:-MIRA-0.9.0-desktop-preview-full-macos-arm64.dmg}"
 
 rm -rf "$APP_DIR" "$DMG_PATH"
 mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources/dist" "$APP_DIR/Contents/Resources/extension" "$APP_DIR/Contents/Resources/sidecars"

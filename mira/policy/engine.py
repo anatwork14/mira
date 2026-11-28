@@ -127,6 +127,70 @@ def redact_secrets(text: str, replacement: str = "[REDACTED_SECRET]") -> str:
     return redacted
 
 
+_SENSITIVE_PII_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{12,}"),
+    re.compile(r"(?i)\bBasic\s+[A-Za-z0-9+/=]{12,}"),
+    re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
+    re.compile(r"\bMIRA_CANARY_[A-Za-z0-9_-]{4,}\b"),
+)
+
+
+def sanitize_for_retrieval(text: str) -> str:
+    """Strip secrets, auth headers, emails, SSNs, and canary tokens before retrieval/embedding (F10)."""
+    if not text:
+        return ""
+    cleaned = redact_secrets(text)
+    for pat in _SENSITIVE_PII_PATTERNS:
+        cleaned = pat.sub("[REDACTED_SENSITIVE]", cleaned)
+    return cleaned
+
+
+_SUSPICIOUS_HOST_TOKENS: tuple[str, ...] = (
+    "phish",
+    "paypa1",
+    "micros0ft",
+    "g00gle",
+    "app1e",
+    "amaz0n",
+    "credential",
+    "verify-account",
+    "login-secure",
+)
+_SENSITIVE_AUTH_PATHS: tuple[str, ...] = ("/login", "/signin", "/auth", "/verify", "/password", "/oauth/token")
+
+
+def assess_unknown_destination_risk(
+    *,
+    host: str,
+    path_summary: str,
+    method: str,
+    direction: Direction,
+    body_text: str = "",
+) -> tuple[float, list[str]]:
+    """Bounded deterministic contextual risk signals for unknown destinations (F05)."""
+    if direction != Direction.REQUEST:
+        return 0.0, []
+    h = (host or "").lower()
+    p = (path_summary or "").lower()
+    m = (method or "GET").upper()
+    signals: list[str] = []
+    score = 0.0
+    if "xn--" in h:
+        signals.append("PUNYCODE_HOSTNAME")
+        score += 0.45
+    if any(tok in h for tok in _SUSPICIOUS_HOST_TOKENS):
+        signals.append("LOOKALIKE_OR_PHISH_HOST_TOKEN")
+        score += 0.45
+    if m == "POST" and any(ap in p for ap in _SENSITIVE_AUTH_PATHS):
+        signals.append("POST_TO_AUTH_PATH")
+        score += 0.30
+    if m == "POST" and any(k in (body_text or "").lower() for k in ("password=", "passwd=", "otp=", "pin=")):
+        signals.append("CREDENTIAL_FORM_SUBMISSION")
+        score += 0.30
+    return round(min(1.0, score), 2), signals
+
+
 def detect_prompt_injection(text: str) -> list[str]:
     """Return deterministic prompt-injection rule IDs matched in text."""
     if not text:
@@ -345,6 +409,22 @@ class PolicyEngine:
             matched_rules.append("RULE_MODEL_ADVISORY_SUSPICIOUS")
             if assessment.risk not in categories:
                 categories.append(assessment.risk)
+
+        # 2d. Unknown-destination contextual risk (F05): hold only on multi-signal risk >= 0.60
+        if trust_profile is None or trust_profile.status == TrustStatus.UNKNOWN:
+            risk_score, risk_signals = assess_unknown_destination_risk(
+                host=features.canonical_host,
+                path_summary=features.path_summary,
+                method=features.http_method,
+                direction=direction,
+                body_text=scan_text,
+            )
+            if risk_score >= 0.60:
+                warn_reasons.append("WARN_UNKNOWN_DESTINATION_RISK")
+                for sig in risk_signals:
+                    matched_rules.append(f"RULE_CTX:{sig}")
+                if SecurityCategory.SUSPICIOUS_CONTENT not in categories:
+                    categories.append(SecurityCategory.SUSPICIOUS_CONTENT)
 
         if warn_reasons:
             return PolicyDecision(
