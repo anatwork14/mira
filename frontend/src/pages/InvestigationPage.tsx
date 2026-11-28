@@ -214,6 +214,21 @@ export default function InvestigationPage({
             ) : (
               <div className="space-y-3">
                 <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 space-y-1">
+                  <div className="text-[var(--text-muted)]">Decision Basis</div>
+                  <div className="font-mono font-semibold">
+                    {(ev.evidence_ids || []).length > 0
+                      ? "Verified / Retrieved Evidence"
+                      : "Policy-Only (Deterministic)"}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    {ev.decision === "DENY"
+                      ? "Next step: Blocked before upstream transmission. Review payload/destination or add explicit exception only if authorized."
+                      : ev.decision === "WARN"
+                      ? "Next step: Held for user/admin confirmation. Inspect evidence IDs before proceeding."
+                      : "Next step: Allowed safely; no further action required."}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-2.5 space-y-1">
                   <div className="text-[var(--text-muted)]">Knowledge Revision</div>
                   <div className="font-mono font-semibold">{ev.knowledge_revision ?? "Not bound"}</div>
                 </div>

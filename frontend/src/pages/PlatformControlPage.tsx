@@ -138,8 +138,29 @@ export default function PlatformControlPage() {
           </label>
           <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
             <Shield className="h-3.5 w-3.5" aria-hidden="true" />
-            Root CA auto-install and silent system proxy mutation remain disabled by policy.
+            Root CA auto-install and silent system proxy mutation remain disabled by policy. All counts reflect live SQLite/runtime telemetry (no simulated metrics).
           </div>
+          {isTauri && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                onClick={async () => {
+                  await (window as any).__TAURI_INTERNALS__.invoke("mira_runtime_lifecycle", { action: "restart_core" });
+                  await load();
+                }}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--accent)]"
+              >
+                Restart Core Runtime
+              </button>
+              <button
+                onClick={async () => {
+                  await (window as any).__TAURI_INTERNALS__.invoke("mira_runtime_lifecycle", { action: "shutdown" });
+                }}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium hover:border-[var(--accent)]"
+              >
+                Graceful Stop Sidecars
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

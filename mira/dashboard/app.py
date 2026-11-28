@@ -627,7 +627,9 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
 
     @app.post("/api/lab/assess")
     def lab_assess(req: LabAssessRequest):
+        from mira.ai.trust import compute_trust
         from mira.contracts import Direction, InspectionStatus, SecurityObservation, TrafficFeatures
+        from mira.knowledge.live_bootstrap import query_hybrid_trust_evidence
         from mira.policy.engine import PolicyEngine, redact_secrets
         from mira.proxy.normalizer import canonicalize_url
 
@@ -652,10 +654,49 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
             features=feats,
             exact_keys=[k for k in norm.exact_keys if k.startswith(("domain:", "url:"))],
         )
-        dec = PolicyEngine().evaluate(obs, raw_text_for_scan=req.body_text)
+
+        store = st.knowledge_store
+        owned = False
+        if store is None and st.knowledge_db_path:
+            store = KnowledgeStore(st.knowledge_db_path)
+            owned = True
+        ev_records: list[Any] = []
+        ev_provenance: list[dict[str, Any]] = []
+        kb_rev = 0
+        try:
+            if store is not None:
+                ev_records, ev_provenance, kb_rev = query_hybrid_trust_evidence(
+                    store, norm.canonical_origin or norm.canonical_host, redacted[:256]
+                )
+        finally:
+            if owned and store is not None:
+                store.close()
+
+        trust_profile = compute_trust(norm.canonical_host, ev_records, knowledge_version=kb_rev) if ev_records else None
+        ev_ids = [p["evidence_id"] for p in ev_provenance]
+        dec = PolicyEngine().evaluate(
+            obs,
+            raw_text_for_scan=req.body_text,
+            trust_profile=trust_profile,
+            evidence_ids=ev_ids,
+        )
+        if dec.reason_codes and not ev_provenance:
+            decision_basis = "policy_only"
+        elif ev_provenance and (trust_profile is not None and trust_profile.status.value != "UNKNOWN"):
+            decision_basis = "verified_evidence"
+        elif ev_provenance:
+            decision_basis = "uncertain_evidence"
+        else:
+            decision_basis = "policy_only"
         return {
             "sandbox": True,
             "network_dispatched": False,
+            "retrieval_mode": "hybrid_graph" if st.knowledge_store or st.knowledge_db_path else "unavailable",
+            "knowledge_revision": kb_rev,
+            "decision_basis": decision_basis,
+            "evidence_ids": dec.evidence_ids,
+            "evidence_sources": ev_provenance,
+            "trust_assessment": trust_profile.model_dump(mode="json") if trust_profile else None,
             "features": feats.model_dump(mode="json"),
             "decision": dec.model_dump(mode="json"),
         }

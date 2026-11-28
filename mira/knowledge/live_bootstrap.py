@@ -246,3 +246,76 @@ def query_trust_evidence(
             )
         )
     return records
+
+
+def query_hybrid_trust_evidence(
+    store: Optional[KnowledgeStore],
+    origin_or_url: str,
+    query_text: str = "",
+    *,
+    now: Optional[int] = None,
+) -> tuple[list[SecurityEvidence], list[dict[str, Any]], int]:
+    """Retrieve Hybrid GraphRAG evidence for trust assessment and expose full provenance."""
+    if store is None or not origin_or_url:
+        return [], [], 0
+    now_ts = int(time.time()) if now is None else int(now)
+    candidate = origin_or_url if "://" in origin_or_url else f"https://{origin_or_url}"
+    parsed = urlsplit(candidate)
+    host = (parsed.hostname or "").lower()
+    keys: list[str] = []
+    if host and host != "unknown":
+        for raw_k in (f"domain:{host}", f"origin:{parsed.scheme}://{parsed.netloc}"):
+            try:
+                keys.append(normalize_key(raw_k))
+            except ValueError:
+                pass
+    search_q = f"{host} {query_text}".strip()
+    res = store.search(
+        query=search_q,
+        keys=keys,
+        scope="demo",
+        mode="hybrid_graph",
+        top_k=5,
+        now=now_ts,
+    )
+    kv = int(res.get("version") or 0)
+    records: list[SecurityEvidence] = []
+    provenance: list[dict[str, Any]] = []
+    for hit in res.get("hits", []):
+        text_lower = str(hit.get("text", "")).lower()
+        exact_list = [str(k).lower() for k in hit.get("exact_keys", [])]
+        exact_k = " ".join(exact_list)
+        host_matched = bool(host and any(k in exact_list for k in (f"domain:{host}", f"origin:{parsed.scheme}://{parsed.netloc}")))
+        if host_matched and ("threat:" in exact_k or "malicious" in text_lower or "phishing" in text_lower or "exfil" in text_lower):
+            signed_val, rel, ver_state = -0.9, 0.9, "verified"
+        elif host_matched and ("official_url=http" in text_lower or "legitimate" in text_lower):
+            signed_val, rel, ver_state = 0.5, 0.85, "verified"
+        else:
+            # Semantic/guidance hits without exact host match must never inflate domain trust
+            signed_val, rel, ver_state = 0.0, 0.3, "unverified"
+        records.append(
+            SecurityEvidence(
+                evidence_id=hit["id"],
+                scope=origin_or_url,
+                source=hit["source"],
+                source_reference=f"knowledge:{hit['id']}",
+                observed_at=int(hit["observed_at"]),
+                expires_at=int(hit["expires_at"]),
+                verification_state=ver_state,
+                signed_value=signed_val,
+                reliability=rel,
+                severity_weight=1.0,
+                normalized_fact=hit["text"],
+                knowledge_version=kv,
+            )
+        )
+        provenance.append({
+            "evidence_id": hit["id"],
+            "source": hit["source"],
+            "verification_state": ver_state,
+            "host_matched": host_matched,
+            "retrieval_channel": hit.get("channel", "hybrid_graph"),
+            "score": round(float(hit.get("score", 0.0)), 4),
+            "knowledge_version": kv,
+        })
+    return records, provenance, kv

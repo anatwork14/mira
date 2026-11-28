@@ -6,15 +6,32 @@ async function tauriInvoke<T>(method: string, params: Record<string, unknown> = 
   return tauri.invoke("mira_ipc_call", { method, params }) as Promise<T>;
 }
 
+async function resolveCoreUrl(): Promise<string> {
+  try {
+    const info = (await (window as any).__TAURI_INTERNALS__.invoke("mira_desktop_info")) as { core_url?: string };
+    if (info?.core_url) {
+      return info.core_url.replace(/\/$/, "");
+    }
+  } catch {
+    // fallback to loopback core port
+  }
+  return "http://127.0.0.1:8088";
+}
+
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
+  let targetUrl = url;
   if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
     if (url === "/api/knowledge/health") return tauriInvoke<T>("core.health");
     if (url.startsWith("/api/software")) return tauriInvoke<T>("software.check", { q: "" });
     if (url === "/api/lab/trust-calc" && init?.body) {
       return tauriInvoke<T>("trust.passport", JSON.parse(String(init.body)));
     }
+    if (url.startsWith("/api/")) {
+      const base = await resolveCoreUrl();
+      targetUrl = `${base}${url}`;
+    }
   }
-  const res = await fetch(url, init);
+  const res = await fetch(targetUrl, init);
   if (!res.ok) {
     const txt = await res.text();
     throw new Error(`${res.status} ${res.statusText}: ${txt}`);
