@@ -39,6 +39,15 @@ export const api = {
     return reqJson<any>(`/api/logs?${qs.toString()}`);
   },
   runtimeMetrics: () => reqJson<any>("/api/metrics/runtime"),
+  runtimeSupervisor: () => reqJson<any>("/api/runtime/supervisor"),
+  setRuntimeProfile: (profile: string) =>
+    reqJson<any>("/api/runtime/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile }),
+    }),
+  governanceApprovals: () => reqJson<any>("/api/governance/approvals"),
+  toolPassports: () => reqJson<any>("/api/governance/tool-passports"),
   modelMetrics: () => reqJson<any>("/api/metrics/models"),
   retrievalMetrics: () => reqJson<any>("/api/metrics/retrieval"),
   trustProfiles: () => reqJson<any>("/api/trust"),

@@ -660,4 +660,58 @@ def create_app(state: Optional[DashboardState] = None) -> FastAPI:
             "decision": dec.model_dump(mode="json"),
         }
 
+    import os
+    from mira.adaptive_runtime import RuntimeProfile, SharedRuntimeSupervisor
+    from mira.governance import GovernanceStore, ToolTrustPassport
+
+    _supervisor = SharedRuntimeSupervisor()
+    _gov_db = os.environ.get("MIRA_GOVERNANCE_DB", ":memory:")
+    _gov = GovernanceStore(_gov_db)
+
+    @app.get("/api/runtime/supervisor")
+    def runtime_supervisor_get():
+        return _supervisor.snapshot()
+
+    @app.post("/api/runtime/profile")
+    def runtime_supervisor_profile(req: dict[str, Any]):
+        prof_raw = str(req.get("profile", "balanced")).lower()
+        try:
+            prof = RuntimeProfile(prof_raw)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Unsupported profile; use lite, adaptive, or balanced")
+        return _supervisor.set_profile(prof)
+
+    @app.get("/api/governance/approvals")
+    def governance_approvals():
+        return {"approvals": _gov.list_approvals()}
+
+    @app.post("/api/governance/approvals/{approval_id}/decide")
+    def governance_decide_approval(
+        approval_id: str,
+        req: dict[str, Any],
+        x_mira_admin_token: Optional[str] = Header(default=None),
+    ):
+        _require_admin(x_mira_admin_token)
+        decision = str(req.get("decision", ""))
+        ok, code = _gov.decide_approval(approval_id, decision)
+        if not ok:
+            raise HTTPException(status_code=400, detail=code)
+        return {"ok": True, "approval_id": approval_id, "status": code}
+
+    @app.get("/api/governance/tool-passports")
+    def governance_tool_passports():
+        sample = ToolTrustPassport(
+            publisher_provenance="verified:mira-lab",
+            server_identity="synth",
+            package_integrity="local-binary",
+            tool_schema_integrity="sha256:verified",
+            reviewed_capabilities=["read"],
+            known_side_effects=["increments_synthetic_counter"],
+            vulnerability_evidence=[],
+            evidence_coverage="SUFFICIENT",
+            task_authorization="task-gw-1",
+            current_tool_revision="1.0.0",
+        )
+        return {"passports": [sample.model_dump(mode="json")]}
+
     return app

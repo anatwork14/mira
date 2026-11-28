@@ -10,6 +10,9 @@ export default function PlatformControlPage() {
   const [models, setModels] = useState<any>(null);
   const [agents, setAgents] = useState<any>(null);
   const [events, setEvents] = useState<any[]>([]);
+  const [supervisor, setSupervisor] = useState<any>(null);
+  const [passports, setPassports] = useState<any[]>([]);
+  const [approvals, setApprovals] = useState<any[]>([]);
   const [surface, setSurface] = useState<SurfaceFilter>("all");
   const [err, setErr] = useState("");
   const [consentBg, setConsentBg] = useState(true);
@@ -17,16 +20,22 @@ export default function PlatformControlPage() {
   const load = async () => {
     try {
       setErr("");
-      const [k, m, a, act] = await Promise.all([
+      const [k, m, a, act, sup, tp, appr] = await Promise.all([
         api.knowledgeHealth(),
         api.modelMetrics(),
         api.agents(),
         api.activity({ limit: "30" }),
+        api.runtimeSupervisor().catch(() => null),
+        api.toolPassports().catch(() => ({ passports: [] })),
+        api.governanceApprovals().catch(() => ({ approvals: [] })),
       ]);
       setKh(k);
       setModels(m);
       setAgents(a);
       setEvents(act.events || []);
+      setSupervisor(sup);
+      setPassports(tp?.passports || []);
+      setApprovals(appr?.approvals || []);
     } catch (e: any) {
       setErr(e?.message || "Failed to load platform control state");
     }
@@ -90,14 +99,31 @@ export default function PlatformControlPage() {
         </div>
 
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2 text-xs">
-          <div className="flex items-center gap-2 font-semibold text-sm">
-            <Cpu className="h-4 w-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
-            Proxy Guard & Shared Runtime
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 font-semibold text-sm">
+              <Cpu className="h-4 w-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
+              Runtime Supervisor & Profiles (C10–C14)
+            </div>
+            {supervisor && (
+              <select
+                aria-label="Runtime profile"
+                value={supervisor.profile}
+                onChange={async (e) => {
+                  const next = await api.setRuntimeProfile(e.target.value);
+                  setSupervisor(next);
+                }}
+                className="rounded border border-[var(--input-border)] bg-[var(--input-bg)] px-2 py-1 text-xs"
+              >
+                <option value="lite">Lite</option>
+                <option value="adaptive">Adaptive</option>
+                <option value="balanced">Balanced</option>
+              </select>
+            )}
           </div>
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
-            <div>E5 Embedding: <span className="font-mono">{kh.e5_status}</span> ({kh.embedding_backend || "none"})</div>
-            <div>Qwen Assessments: {models?.total_invocations ?? 0} · Cache Hits: {models?.cache_hits ?? 0}</div>
-            <div>Coverage: <span className="font-mono">FULLY_INSPECTED</span> (opt-in CA) · <span className="font-mono">METADATA_ONLY</span></div>
+            <div>E5 Embedding: <span className="font-mono">{kh.e5_status}</span> ({kh.embedding_backend || "none"}) · Residency: <span className="font-mono">{supervisor?.models?.e5?.state || "UNKNOWN"}</span></div>
+            <div>Qwen Assessments: {models?.total_invocations ?? 0} · Residency: <span className="font-mono">{supervisor?.models?.qwen?.state || "UNKNOWN"}</span></div>
+            <div>Tool Passports: {passports.length} · Pending Approvals: {approvals.filter((x) => x.status === "PENDING").length}</div>
           </div>
         </div>
 
