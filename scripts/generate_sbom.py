@@ -55,14 +55,19 @@ def main() -> int:
         "license": "MIT",
     })
 
-    # DMG checksum if present
-    dmg = ROOT / "dist" / "native-full" / "MIRA-0.9.0-desktop-preview-full-macos-arm64.dmg"
+    # DMG checksum (prefer E.1 if present, else full)
+    e1_dmg = ROOT / "dist" / "native-e1" / "MIRA-0.9.0-desktop-preview-e1-macos-arm64.dmg"
+    full_dmg = ROOT / "dist" / "native-full" / "MIRA-0.9.0-desktop-preview-full-macos-arm64.dmg"
+    dmg = e1_dmg if e1_dmg.exists() else full_dmg
     if dmg.exists():
         h = hashlib.sha256(dmg.read_bytes()).hexdigest()
+        sbom["installer_file"] = dmg.name
         sbom["installer_sha256"] = h
         sbom["installer_bytes"] = dmg.stat().st_size
 
-    out_path = ROOT / "dist" / "native-full" / "MIRA-0.9.0-desktop-preview-sbom.json"
+    out_dir = ROOT / "dist" / ("native-e1" if e1_dmg.exists() else "native-full")
+    out_name = "MIRA-0.9.0-desktop-preview-e1-macos-arm64-sbom.json" if e1_dmg.exists() else "MIRA-0.9.0-desktop-preview-sbom.json"
+    out_path = out_dir / out_name
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(sbom, indent=2), encoding="utf-8")
     print(f"Wrote SBOM ({len(sbom['components'])} components, {len(sbom['models'])} models) -> {out_path}")
