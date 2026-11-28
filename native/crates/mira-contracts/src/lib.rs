@@ -36,6 +36,54 @@ pub enum UnifiedDecisionOutcome {
     Deny,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum EnforcementCapability {
+    AdvisoryOnly,
+    BrowserRuleEnforcement,
+    PreDispatchMediation,
+    RequestInspection,
+    ResponseInspection,
+    Unsupported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum InspectionCoverage {
+    FullyInspected,
+    MetadataOnly,
+    PartiallyInspected,
+    Unsupported,
+    InspectionFailed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DispatchStatus {
+    NotDispatched,
+    Dispatched,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum EvidenceSufficiency {
+    Sufficient,
+    Partial,
+    Insufficient,
+    None,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum EnforcementExecutionOutcome {
+    Completed,
+    BlockedBeforeDispatch,
+    ResultWithheld,
+    Failed,
+    ExecutionOutcomeUnknown,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CapabilityScope {
     #[serde(rename = "trust:read")]

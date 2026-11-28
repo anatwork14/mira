@@ -37,6 +37,44 @@ class UnifiedDecisionOutcome(str, Enum):
     DENY = "DENY"
 
 
+class EnforcementCapability(str, Enum):
+    ADVISORY_ONLY = "ADVISORY_ONLY"
+    BROWSER_RULE_ENFORCEMENT = "BROWSER_RULE_ENFORCEMENT"
+    PRE_DISPATCH_MEDIATION = "PRE_DISPATCH_MEDIATION"
+    REQUEST_INSPECTION = "REQUEST_INSPECTION"
+    RESPONSE_INSPECTION = "RESPONSE_INSPECTION"
+    UNSUPPORTED = "UNSUPPORTED"
+
+
+class InspectionCoverage(str, Enum):
+    FULLY_INSPECTED = "FULLY_INSPECTED"
+    METADATA_ONLY = "METADATA_ONLY"
+    PARTIALLY_INSPECTED = "PARTIALLY_INSPECTED"
+    UNSUPPORTED = "UNSUPPORTED"
+    INSPECTION_FAILED = "INSPECTION_FAILED"
+
+
+class DispatchStatus(str, Enum):
+    NOT_DISPATCHED = "NOT_DISPATCHED"
+    DISPATCHED = "DISPATCHED"
+    UNKNOWN = "UNKNOWN"
+
+
+class EvidenceSufficiency(str, Enum):
+    SUFFICIENT = "SUFFICIENT"
+    PARTIAL = "PARTIAL"
+    INSUFFICIENT = "INSUFFICIENT"
+    NONE = "NONE"
+
+
+class EnforcementExecutionOutcome(str, Enum):
+    COMPLETED = "COMPLETED"
+    BLOCKED_BEFORE_DISPATCH = "BLOCKED_BEFORE_DISPATCH"
+    RESULT_WITHHELD = "RESULT_WITHHELD"
+    FAILED = "FAILED"
+    EXECUTION_OUTCOME_UNKNOWN = "EXECUTION_OUTCOME_UNKNOWN"
+
+
 class VerifiedRuntimeContext(BaseModel):
     """Fields populated exclusively by trusted MIRA Core / Daemon runtime state."""
 

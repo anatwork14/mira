@@ -60,7 +60,7 @@ impl IpcResponse {
 
 pub fn required_scope_for_method(method: &str) -> Option<CapabilityScope> {
     match method {
-        "daemon.status" | "core.health" | "runtime.status" => Some(CapabilityScope::KnowledgeRead),
+        "daemon.status" | "core.health" | "runtime.status" | "proxy.status" => Some(CapabilityScope::KnowledgeRead),
         "trust.assess" | "trust.passport" | "software.check" => Some(CapabilityScope::TrustRead),
         "knowledge.retrieve" | "knowledge.graph" | "events.explain" | "receipt.verify" => Some(CapabilityScope::KnowledgeRead),
         "events.list" => Some(CapabilityScope::EventsRead),

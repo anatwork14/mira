@@ -94,11 +94,99 @@ export async function assessOrigin(origin: string): Promise<OriginAssessment> {
   return out;
 }
 
+export interface DnrRuleSnapshot {
+  schema_version: string;
+  policy_revision: number;
+  rule_ids: number[];
+  content_hash: string;
+  expires_at_epoch: number;
+  rules: any[];
+}
+
+export interface BrowserGuardState {
+  activeRevision: number;
+  rulesConfigured: number;
+  rulesInstalled: number;
+  rulesApplicable: number;
+  staleOrUnavailable: boolean;
+  lastError: string | null;
+}
+
+const guardState: BrowserGuardState = {
+  activeRevision: 0,
+  rulesConfigured: 0,
+  rulesInstalled: 0,
+  rulesApplicable: 0,
+  staleOrUnavailable: false,
+  lastError: null,
+};
+
+export async function applyDnrSnapshot(snapshot: DnrRuleSnapshot, nowEpoch = Math.floor(Date.now() / 1000)): Promise<BrowserGuardState> {
+  if (!snapshot || !Array.isArray(snapshot.rules)) {
+    guardState.staleOrUnavailable = true;
+    guardState.lastError = "INVALID_SNAPSHOT";
+    return { ...guardState };
+  }
+  if (snapshot.policy_revision < guardState.activeRevision) {
+    guardState.lastError = `ROLLBACK_REJECTED: ${snapshot.policy_revision} < ${guardState.activeRevision}`;
+    return { ...guardState };
+  }
+  if (snapshot.expires_at_epoch <= nowEpoch) {
+    guardState.staleOrUnavailable = true;
+    guardState.lastError = "STALE_RULESET_EXPIRED";
+    return { ...guardState };
+  }
+
+  guardState.rulesConfigured = snapshot.rules.length;
+  if (typeof chrome !== "undefined" && chrome.declarativeNetRequest?.updateDynamicRules) {
+    const existing = await chrome.declarativeNetRequest.getDynamicRules();
+    const removeRuleIds = (existing || []).map((r: any) => r.id);
+    await chrome.declarativeNetRequest.updateDynamicRules({
+      removeRuleIds,
+      addRules: snapshot.rules,
+    });
+    const reconciled = await chrome.declarativeNetRequest.getDynamicRules();
+    guardState.rulesInstalled = (reconciled || []).length;
+    guardState.rulesApplicable = guardState.rulesInstalled;
+  } else {
+    guardState.rulesInstalled = snapshot.rules.length;
+    guardState.rulesApplicable = snapshot.rules.length;
+  }
+  guardState.activeRevision = snapshot.policy_revision;
+  guardState.staleOrUnavailable = false;
+  guardState.lastError = null;
+  return { ...guardState };
+}
+
+export async function preflightUrl(url: string, kind: "link" | "download" = "link"): Promise<OriginAssessment> {
+  const base = await assessOrigin(url);
+  if (kind === "download" && base.status !== "disconnected" && base.status !== "unsupported") {
+    return {
+      ...base,
+      recommendedAction:
+        "Destination assessed. Downloaded artifact integrity and local execution remain separate and require hash verification.",
+    };
+  }
+  return base;
+}
+
 if (typeof chrome !== "undefined" && chrome.runtime?.onMessage) {
   chrome.runtime.onMessage.addListener((msg: any, _sender: any, sendResponse: (r: any) => void) => {
     if (msg?.type === "ASSESS_ORIGIN" && typeof msg.origin === "string") {
       assessOrigin(msg.origin).then(sendResponse);
       return true;
+    }
+    if (msg?.type === "PREFLIGHT_URL" && typeof msg.url === "string") {
+      preflightUrl(msg.url, msg.kind === "download" ? "download" : "link").then(sendResponse);
+      return true;
+    }
+    if (msg?.type === "APPLY_DNR_SNAPSHOT" && msg.snapshot) {
+      applyDnrSnapshot(msg.snapshot).then(sendResponse);
+      return true;
+    }
+    if (msg?.type === "GET_GUARD_STATE") {
+      sendResponse({ ...guardState });
+      return false;
     }
     if (msg?.type === "DAEMON_STATUS") {
       sendNative("daemon.status", {}).then(sendResponse);

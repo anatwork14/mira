@@ -1,3 +1,4 @@
+use mira_browser_policy::{compile_dnr_ruleset, CanonicalPolicyRule};
 use mira_contracts::{CapabilityScope, DaemonState};
 use mira_ipc::{read_frame, required_scope_for_method, write_frame, IpcRequest, IpcResponse};
 use mira_runtime::CoreAdapter;
@@ -152,6 +153,39 @@ impl DaemonContext {
                     Ok(v) => IpcResponse::ok(rid, v),
                     Err(e) => IpcResponse::err(rid, format!("CORE_ERROR: {e}")),
                 }
+            }
+            "browser.rules.get" => {
+                let deny = vec![CanonicalPolicyRule {
+                    host_pattern: "blocked.target.local".into(),
+                    match_mode: "exact".into(),
+                    action: "block".into(),
+                    redirect_url: None,
+                    resource_types: vec!["main_frame".into(), "xmlhttprequest".into()],
+                    priority: 10,
+                }];
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs();
+                match compile_dnr_ruleset(1, "browser-guard", now + 3600, &deny) {
+                    Ok(snap) => IpcResponse::ok(rid, serde_json::to_value(snap).unwrap_or(json!({}))),
+                    Err(e) => IpcResponse::err(rid, format!("COMPILER_ERROR: {e}")),
+                }
+            }
+            "proxy.status" => {
+                let paused = *self.protection_paused.read().await;
+                let mode = std::env::var("MIRA_PROXY_MODE").unwrap_or_else(|_| "deep_inspection".into());
+                IpcResponse::ok(
+                    rid,
+                    json!({
+                        "proxy_active": !paused,
+                        "inspection_mode": mode,
+                        "auto_install_ca": false,
+                        "auto_modify_system_proxy": false,
+                        "supported_traffic": ["HTTP/1.1", "HTTPS (explicit opt-in CA)"],
+                        "unsupported_traffic": ["QUIC/HTTP3", "Pinned TLS", "Non-HTTP TCP/UDP"]
+                    }),
+                )
             }
             "protection.pause" => {
                 *self.protection_paused.write().await = true;

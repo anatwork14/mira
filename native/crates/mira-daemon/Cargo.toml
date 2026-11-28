@@ -8,6 +8,7 @@ license.workspace = true
 mira-contracts = { path = "../mira-contracts" }
 mira-ipc = { path = "../mira-ipc" }
 mira-runtime = { path = "../mira-runtime" }
+mira-browser-policy = { path = "../mira-browser-policy" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

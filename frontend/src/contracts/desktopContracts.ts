@@ -11,6 +11,32 @@ export type ActionFamily =
 
 export type UnifiedDecisionOutcome = "ALLOW" | "HOLD" | "DENY";
 
+export type EnforcementCapability =
+  | "ADVISORY_ONLY"
+  | "BROWSER_RULE_ENFORCEMENT"
+  | "PRE_DISPATCH_MEDIATION"
+  | "REQUEST_INSPECTION"
+  | "RESPONSE_INSPECTION"
+  | "UNSUPPORTED";
+
+export type InspectionCoverage =
+  | "FULLY_INSPECTED"
+  | "METADATA_ONLY"
+  | "PARTIALLY_INSPECTED"
+  | "UNSUPPORTED"
+  | "INSPECTION_FAILED";
+
+export type DispatchStatus = "NOT_DISPATCHED" | "DISPATCHED" | "UNKNOWN";
+
+export type EvidenceSufficiency = "SUFFICIENT" | "PARTIAL" | "INSUFFICIENT" | "NONE";
+
+export type EnforcementExecutionOutcome =
+  | "COMPLETED"
+  | "BLOCKED_BEFORE_DISPATCH"
+  | "RESULT_WITHHELD"
+  | "FAILED"
+  | "EXECUTION_OUTCOME_UNKNOWN";
+
 export interface VerifiedRuntimeContext {
   authenticated_principal: string;
   task_identity: string | null;

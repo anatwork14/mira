@@ -3,20 +3,30 @@ import { Cpu, Globe, Shield, ShieldCheck, Terminal } from "lucide-react";
 import { api } from "../api";
 import { ErrorBanner, LoadingSkeleton, MetricCard, StatusBadge } from "../components/DesignSystem";
 
+type SurfaceFilter = "all" | "browser" | "proxy" | "mcp";
+
 export default function PlatformControlPage() {
   const [kh, setKh] = useState<any>(null);
   const [models, setModels] = useState<any>(null);
   const [agents, setAgents] = useState<any>(null);
+  const [events, setEvents] = useState<any[]>([]);
+  const [surface, setSurface] = useState<SurfaceFilter>("all");
   const [err, setErr] = useState("");
   const [consentBg, setConsentBg] = useState(true);
 
   const load = async () => {
     try {
       setErr("");
-      const [k, m, a] = await Promise.all([api.knowledgeHealth(), api.modelMetrics(), api.agents()]);
+      const [k, m, a, act] = await Promise.all([
+        api.knowledgeHealth(),
+        api.modelMetrics(),
+        api.agents(),
+        api.activity({ limit: "30" }),
+      ]);
       setKh(k);
       setModels(m);
       setAgents(a);
+      setEvents(act.events || []);
     } catch (e: any) {
       setErr(e?.message || "Failed to load platform control state");
     }
@@ -36,9 +46,9 @@ export default function PlatformControlPage() {
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Protection Center & Native Platform Surfaces (D13)</h2>
+            <h2 className="text-lg font-semibold">Protection Center & Multi-Surface Enforcement (B13)</h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Unified MIRA Core shared across Desktop ({isTauri ? "Tauri IPC" : "Web/Docker HTTP"}), Browser Companion, Proxy Guard, and MCP Server.
+              Unified MIRA Core shared across Desktop ({isTauri ? "Tauri IPC" : "Web/Docker HTTP"}), Browser Guard (DNR), Proxy Guard, and MCP Gateway.
             </p>
           </div>
           <StatusBadge status={kh.e5_status === "ready" ? "READY" : "DEGRADED"} />
@@ -48,21 +58,21 @@ export default function PlatformControlPage() {
       {/* Protection Center Coverage */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard label="MIRA Core & Knowledge" value={`rev ${kh.knowledge_revision}`} sub={`${kh.active_evidence_count} evidence · ${kh.entity_count} entities`} tone="teal" />
-        <MetricCard label="Browser Companion" value="MV3 Ready" sub="Native Messaging -> mira-daemon" tone="good" />
-        <MetricCard label="MCP Intelligence" value="13 Tools" sub="rmcp stdio -> shared Core" tone="good" />
-        <MetricCard label="HTTP/HTTPS Proxy" value="Explicit Proxy" sub="QUIC/pinned TLS unsupported" tone="warn" />
+        <MetricCard label="Browser Guard (MV3)" value="DNR Compiler" sub="Exact/suffix rules · anti-rollback · stale check" tone="good" />
+        <MetricCard label="Proxy Guard" value="Explicit Proxy" sub="FULLY_INSPECTED / METADATA_ONLY · QUIC unsupported" tone="warn" />
+        <MetricCard label="MCP Gateway" value="Local Stdio" sub="18-step outbound · atomic budget · remote UNSUPPORTED" tone="good" />
       </div>
 
-      {/* Browser Connections, AI Connections, Runtime Manager, Permissions */}
+      {/* Browser Guard, Proxy Guard, MCP Gateway, Runtime & Consent */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2 text-xs">
           <div className="flex items-center gap-2 font-semibold text-sm">
             <Globe className="h-4 w-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
-            Browser Connections (MV3 + Native Messaging)
+            Browser Guard (MV3 DeclarativeNetRequest)
           </div>
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
-            <div>Host Binary: <span className="font-mono">mira-native-host</span> (4-byte length-prefixed JSON)</div>
-            <div>Permission Profiles: Minimal · Browser Guard · Enhanced · Proxy Guard</div>
+            <div>Compiler: <span className="font-mono">mira-browser-policy</span> (SHA-256 + anti-rollback + quota check)</div>
+            <div>State Tracking: Configured vs Installed vs Applicable vs Stale/Unavailable</div>
             <div>Privacy Boundary: Zero default collection of cookies, passwords, or raw history.</div>
           </div>
         </div>
@@ -70,24 +80,24 @@ export default function PlatformControlPage() {
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2 text-xs">
           <div className="flex items-center gap-2 font-semibold text-sm">
             <Terminal className="h-4 w-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
-            AI & MCP Connections
+            MCP Gateway & Tool Registry
           </div>
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
-            <div>Server: <span className="font-mono">mira-mcp-server</span> (official <span className="font-mono">rmcp</span> stdio SDK)</div>
+            <div>Gateway: <span className="font-mono">mira-mcp-gateway</span> (<span className="font-mono">rmcp 3.12.0</span> stdio upstream)</div>
             <div>Registered Agents: {agents?.agents?.length ?? 0} · Active Tasks: {agents?.tasks?.length ?? 0}</div>
-            <div>Shared Runtime: Connects via <span className="font-mono">mira-daemon</span> (no duplicate models).</div>
+            <div>Controls: Schema-drift hash check, atomic budget pool, inbound prompt-injection withholding.</div>
           </div>
         </div>
 
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2 text-xs">
           <div className="flex items-center gap-2 font-semibold text-sm">
             <Cpu className="h-4 w-4" style={{ color: "var(--accent)" }} aria-hidden="true" />
-            Runtime Manager (Shared Qwen & E5)
+            Proxy Guard & Shared Runtime
           </div>
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 space-y-1">
             <div>E5 Embedding: <span className="font-mono">{kh.e5_status}</span> ({kh.embedding_backend || "none"})</div>
-            <div>Model Revision: <span className="font-mono">{kh.model_revision || "unloaded"}</span></div>
             <div>Qwen Assessments: {models?.total_invocations ?? 0} · Cache Hits: {models?.cache_hits ?? 0}</div>
+            <div>Coverage: <span className="font-mono">FULLY_INSPECTED</span> (opt-in CA) · <span className="font-mono">METADATA_ONLY</span></div>
           </div>
         </div>
 
@@ -104,6 +114,38 @@ export default function PlatformControlPage() {
             <Shield className="h-3.5 w-3.5" aria-hidden="true" />
             Root CA auto-install and silent system proxy mutation remain disabled by policy.
           </div>
+        </div>
+      </div>
+
+      {/* Unified Multi-Surface Activity Filter */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Unified Surface Event Feed ({events.length} recent)</h3>
+          <div className="flex gap-1.5 text-xs">
+            {(["all", "browser", "proxy", "mcp"] as SurfaceFilter[]).map((s) => (
+              <button
+                key={s}
+                onClick={() => setSurface(s)}
+                aria-pressed={surface === s}
+                className={`rounded-lg border px-2.5 py-1 capitalize ${
+                  surface === s ? "border-[var(--accent)] bg-[var(--selection-bg)]" : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="max-h-56 overflow-y-auto space-y-1.5 text-xs">
+          {events
+            .filter((ev) => surface === "all" || (ev.adapter_identity || "proxy").toLowerCase().includes(surface))
+            .slice(0, 12)
+            .map((ev) => (
+              <div key={ev.event_id} className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2">
+                <span className="font-mono">{ev.canonical_host} · {ev.http_method}</span>
+                <StatusBadge status={ev.final_action || ev.decision || "UNKNOWN"} />
+              </div>
+            ))}
         </div>
       </div>
     </div>

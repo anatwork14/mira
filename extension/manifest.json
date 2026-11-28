@@ -3,8 +3,9 @@
   "name": "MIRA Browser Companion",
   "version": "0.9.0",
   "description": "Lightweight local-first security companion communicating with MIRA Desktop & Core via Native Messaging.",
-  "permissions": ["nativeMessaging", "activeTab", "storage"],
-  "optional_permissions": ["tabs", "declarativeNetRequest", "downloads"],
+  "permissions": ["nativeMessaging", "activeTab", "storage", "declarativeNetRequest"],
+  "host_permissions": ["http://127.0.0.1/*", "http://target.local/*", "http://blocked.target.local/*"],
+  "optional_permissions": ["tabs", "downloads"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "dist/background.js",
