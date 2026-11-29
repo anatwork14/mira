@@ -7,6 +7,8 @@ export default defineConfig({
   build: {
     outDir: "../mira/dashboard/static/dist",
     emptyOutDir: true,
+    // Fonts must be emitted as files: the dashboard/Tauri CSP has no font-src, so data: URIs (Vite inlines assets < 4 KB) are blocked.
+    assetsInlineLimit: 0,
     sourcemap: false,
   },
   server: {

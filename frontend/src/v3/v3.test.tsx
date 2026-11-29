@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
 import React, { useState } from "react";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
 import { approvalState, connectionState, coverageState, decisionState, epistemicState, eventState, modelState, outcomeState, reviewState, taskState, trustState, worstDecisionState, labelFor } from "./state";
 import { allKeys, hasKey, reasonText, registerStrings, t3 } from "./i18n";
 import { Drawer } from "./components/Drawer";
 import { StatusBadge } from "./components/StatusBadge";
-import { V3Context } from "./context";
+import { V3Context, useT } from "./context";
 import { parseHash, routeToHash } from "./nav";
 import { relativeTime, toMs } from "./time";
-import { parseApiError, deriveCoverage, normCase, normApproval } from "./data";
+import { parseApiError, deriveCoverage, normCase, normApproval, useAsync, EMPTY } from "./data";
 
 afterEach(() => cleanup());
 
@@ -111,6 +111,19 @@ function DrawerHarness() {
   return (<V3Context.Provider value={{ locale: "en", preset: "personal", proto: "A", navigate: () => {} }}><button onClick={() => setOpen(true)}>opener</button><button>after</button>
     <Drawer open={open} onClose={() => setOpen(false)} title="Case"><button>first</button><button>last</button></Drawer></V3Context.Provider>);
 }
+describe("shared hooks", () => {
+  it("useT returns a stable function across re-renders (changes only with the locale)", () => {
+    const seen: any[] = []; function Probe() { const t = useT(); seen.push(t); return null; }
+    const wrap = (locale: any) => <V3Context.Provider value={{ locale, preset: "personal", proto: "A", navigate: () => {} }}><Probe /></V3Context.Provider>;
+    const { rerender } = render(wrap("en")); rerender(wrap("en")); expect(seen[0]).toBe(seen[1]); rerender(wrap("vi")); expect(seen[2]).not.toBe(seen[0]);
+  });
+  it("useAsync.refresh resolves only after the new data is in state; EMPTY is a stable reference", async () => {
+    let n = 0; let api2: any; function P() { api2 = useAsync(async () => ++n, []); return <span data-testid="v">{String(api2.data)}</span>; }
+    render(<P />); await waitFor(() => expect(screen.getByTestId("v").textContent).toBe("1"));
+    await act(async () => { await api2.refresh(); }); expect(screen.getByTestId("v").textContent).toBe("2"); expect(EMPTY).toBe(EMPTY);
+  });
+});
+
 describe("Drawer accessibility", () => {
   it("is a modal dialog, traps Tab, closes on Escape and returns focus to the opener", () => {
     render(<DrawerHarness />); const opener = screen.getByText("opener"); opener.focus(); fireEvent.click(opener);

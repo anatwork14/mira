@@ -6,7 +6,9 @@ import { eventState, worstDecisionState, type StateInfo } from "./state";
 import { eventDirection, reasonCodes } from "../lib/events";
 
 // ---------- generic async hook ----------
-export interface Async<T> { data: T | null; error: string | null; loading: boolean; reload: () => void; }
+/** Use `data ?? EMPTY` instead of `data || []`: a fresh [] each render makes memoised consumers (TanStack tables) re-render forever. */
+export const EMPTY: never[] = [];
+export interface Async<T> { data: T | null; error: string | null; loading: boolean; reload: () => void; /** Re-fetch now and resolve when the new data is in state (mutations await this). */ refresh: () => Promise<void>; }
 export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], intervalMs = 0): Async<T> {
   const [data, setData] = useState<T | null>(null); const [error, setError] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [tick, setTick] = useState(0);
   const fnRef = useRef(fn); fnRef.current = fn;
@@ -17,7 +19,8 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = [], interval
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
   useEffect(() => { if (!intervalMs) return; const id = window.setInterval(() => setTick((t) => t + 1), intervalMs); return () => window.clearInterval(id); }, [intervalMs]);
-  return { data, error, loading, reload: useCallback(() => setTick((t) => t + 1), []) };
+  const refresh = useCallback(async () => { try { const d = await fnRef.current(); setData(d); setError(null); } catch (e: any) { setError(e?.message || String(e)); } }, []);
+  return { data, error, loading, reload: useCallback(() => setTick((t) => t + 1), []), refresh };
 }
 
 /** Backend error text "400 Bad Request: {\"detail\":\"CODE\"}" -> {status, detail}. */
@@ -60,11 +63,11 @@ export function normCase(c: any): NormCase {
 }
 export function useInbox() {
   const a = useAsync(async () => { const r = await api.inbox(); return ((r.cases || []) as any[]).map(normCase).sort((x, y) => (y.lastSeen || 0) - (x.lastSeen || 0)); }, []);
-  const review = useCallback(async (caseId: string, status: "pending-review" | "resolved" | "rejected") => { await api.inboxReview(caseId, status); a.reload(); }, [a]);
+  const review = useCallback(async (caseId: string, status: "pending-review" | "resolved" | "rejected") => { await api.inboxReview(caseId, status); await a.refresh(); }, [a]);
   /** "Dismiss as false positive": records feedback (real FALSE_POSITIVE type) then marks the case rejected. Policy is unchanged. */
   const dismiss = useCallback(async (c: NormCase, reason: string) => {
     await api.submitFeedback({ feedback_type: "FALSE_POSITIVE", target_scope: c.scope, reason, entity_id: c.id });
-    await api.inboxReview(c.id, "rejected"); a.reload();
+    await api.inboxReview(c.id, "rejected"); await a.refresh();
   }, [a]);
   return { ...a, review, dismiss };
 }
@@ -79,7 +82,7 @@ export function useApprovals() {
   const a = useAsync(async () => { const r = await api.governanceApprovals(); return ((r.approvals || []) as any[]).map(normApproval).sort((x, y) => y.createdAt - x.createdAt); }, [], 20000);
   /** decision: APPROVE_ONCE | DENY | REVOKE. The admin token lives in component memory only. There is no "always" option. */
   const decide = useCallback(async (id: string, decision: "APPROVE_ONCE" | "DENY" | "REVOKE", token: string) => {
-    try { await api.decideApproval(id, decision, token || undefined); a.reload(); return { ok: true as const }; }
+    try { await api.decideApproval(id, decision, token || undefined); await a.refresh(); return { ok: true as const }; }
     catch (e) { const pe = parseApiError(e); return { ok: false as const, status: pe.status, detail: pe.detail }; }
   }, [a]);
   return { ...a, decide };
@@ -92,7 +95,7 @@ export function useAgents(): Async<any[]> { return useAsync(async () => ((await 
 export function useTasks() {
   const a = useAsync(async () => ((await api.tasks()).tasks || []) as any[], []);
   const revoke = useCallback(async (taskId: string, reason: string, token: string) => {
-    try { await api.revokeTask(taskId, reason, token || undefined); a.reload(); return { ok: true as const }; } catch (e) { const pe = parseApiError(e); return { ok: false as const, status: pe.status, detail: pe.detail }; }
+    try { await api.revokeTask(taskId, reason, token || undefined); await a.refresh(); return { ok: true as const }; } catch (e) { const pe = parseApiError(e); return { ok: false as const, status: pe.status, detail: pe.detail }; }
   }, [a]);
   return { ...a, revoke };
 }
