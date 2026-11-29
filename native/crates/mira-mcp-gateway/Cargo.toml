@@ -1,0 +1,25 @@
+[package]
+name = "mira-mcp-gateway"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "mira-mcp-gateway"
+path = "src/main.rs"
+
+[[bin]]
+name = "mira-mcp-synthetic-upstream"
+path = "src/synthetic_upstream.rs"
+
+[dependencies]
+mira-contracts = { path = "../mira-contracts" }
+mira-ipc = { path = "../mira-ipc" }
+rmcp.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

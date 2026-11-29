@@ -1,0 +1,20 @@
+{
+  "version": "0.8.0-beta.1",
+  "models": [
+    {
+      "name": "Qwen3.5-0.8B-Q4_0",
+      "file": "qwen3.5-0.8b-gguf/Qwen3.5-0.8B-Q4_0.gguf",
+      "source_repo": "Qwen/Qwen3.5-0.8B",
+      "pinned_revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d"
+    },
+    {
+      "name": "multilingual-e5-small",
+      "files": [
+        "multilingual-e5-small/tokenizer.json",
+        "multilingual-e5-small-onnx/model.onnx"
+      ],
+      "source_repo": "intfloat/multilingual-e5-small",
+      "pinned_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3"
+    }
+  ]
+}

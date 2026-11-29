@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MIRA Browser Companion — Permissions</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="fonts/porcelain.css" />
+    <style>body{max-width:640px;margin:24px auto;padding:16px}</style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1 class="title">MIRA permission profile</h1>
+      <p class="muted">Cookies, passwords, raw browsing history, and clipboard are never collected by default.</p>
+      <label for="profile" class="muted">Profile</label><br />
+      <select id="profile">
+        <option value="minimal">Minimal (active site check only)</option>
+        <option value="browser_guard">Browser Guard (declarative destination rules)</option>
+        <option value="enhanced">Enhanced (download metadata and link preflight)</option>
+        <option value="proxy_guard">Proxy Guard (explicit proxy configuration)</option>
+      </select>
+    </main>
+  </body>
+</html>

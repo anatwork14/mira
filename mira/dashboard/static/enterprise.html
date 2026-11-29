@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MIRA Enterprise Intelligence Hub</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
+    header { background: #1e293b; padding: 14px 24px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    nav button { background: #334155; color: #e2e8f0; border: 0; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+    nav button.active { background: #2563eb; }
+    main { padding: 20px 24px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MIRA Enterprise Intelligence Hub</h1>
+    <nav id="nav">
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="assets">Asset &amp; Software</button>
+      <button data-tab="inbox">Security Inbox</button>
+      <button data-tab="agents">Agent Assurance</button>
+      <button data-tab="governance">Governance</button>
+      <button data-tab="operations">Operations</button>
+    </nav>
+  </header>
+  <main>
+    <section id="tab-overview">Loading enterprise overview...</section>
+    <section id="tab-assets" class="hidden"></section>
+    <section id="tab-inbox" class="hidden"></section>
+    <section id="tab-agents" class="hidden"></section>
+    <section id="tab-governance" class="hidden"></section>
+    <section id="tab-operations" class="hidden"></section>
+  </main>
+  <script>
+    const tabs = ["overview", "assets", "inbox", "agents", "governance", "operations"];
+    document.getElementById("nav").addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") return;
+      const t = e.target.dataset.tab;
+      document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
+      tabs.forEach(x => document.getElementById("tab-" + x).classList.toggle("hidden", x !== t));
+    });
+    fetch("/api/enterprise/overview").then(r => r.json()).then(d => {
+      document.getElementById("tab-overview").innerHTML = `<div class="grid">
+        <div class="card"><div>Organizations</div><h2>${d.org_count ?? 0}</h2></div>
+        <div class="card"><div>Enrolled Endpoints</div><h2>${d.endpoint_count ?? 0}</h2></div>
+        <div class="card"><div>Active Policies</div><h2>${d.active_policy_count ?? 0}</h2></div>
+        <div class="card"><div>Verified Receipts</div><h2>${d.receipt_count ?? 0}</h2></div>
+      </div>`;
+    });
+  </script>
+</body>
+</html>

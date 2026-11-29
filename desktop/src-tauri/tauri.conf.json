@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MIRA Desktop",
+  "version": "0.9.0-alpha.1",
+  "identifier": "org.mira.desktop",
+  "build": {
+    "frontendDist": "../../mira/dashboard/static/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "MIRA Desktop — Security Intelligence Hub",
+        "width": 1360,
+        "height": 880,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; frame-ancestors 'none';"
+    }
+  }
+}

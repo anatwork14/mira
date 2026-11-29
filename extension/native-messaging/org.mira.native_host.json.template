@@ -1,0 +1,9 @@
+{
+  "name": "org.mira.native_host",
+  "description": "MIRA Native Messaging Host",
+  "path": "__MIRA_NATIVE_HOST_BIN__",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://__MIRA_EXTENSION_ID__/"
+  ]
+}

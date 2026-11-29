@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mira.local/schemas/desktop_action_v1.schema.json",
+  "title": "MIRA Unified Security Action Envelope & Decision Contract v1",
+  "type": "object",
+  "definitions": {
+    "ActionFamily": {
+      "type": "string",
+      "enum": [
+        "browser_navigation",
+        "network_request",
+        "software_download",
+        "artifact_inspection",
+        "mcp_tool_invocation",
+        "external_write",
+        "data_transfer",
+        "policy_simulation",
+        "security_assessment"
+      ]
+    },
+    "UnifiedDecisionOutcome": {
+      "type": "string",
+      "enum": ["ALLOW", "HOLD", "DENY"]
+    },
+    "SecurityActionEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "event_id",
+        "correlation_id",
+        "adapter_identity",
+        "action_type",
+        "operation",
+        "canonical_resource",
+        "destination",
+        "timestamp"
+      ],
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.0.0" },
+        "event_id": { "type": "string", "minLength": 1 },
+        "correlation_id": { "type": "string", "minLength": 1 },
+        "adapter_identity": { "type": "string", "minLength": 1 },
+        "action_type": { "$ref": "#/definitions/ActionFamily" },
+        "operation": { "type": "string", "minLength": 1 },
+        "canonical_resource": { "type": "string", "minLength": 1 },
+        "destination": { "type": "string" },
+        "client_claimed_principal": { "type": ["string", "null"] },
+        "client_claimed_task_id": { "type": ["string", "null"] },
+        "client_claimed_data_class": { "type": ["string", "null"] },
+        "verified": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "authenticated_principal",
+            "task_identity",
+            "data_classification",
+            "resource_scope",
+            "inspection_coverage",
+            "enforcement_capability",
+            "policy_revision",
+            "knowledge_revision"
+          ],
+          "properties": {
+            "authenticated_principal": { "type": "string" },
+            "task_identity": { "type": ["string", "null"] },
+            "data_classification": { "type": "string" },
+            "resource_scope": { "type": "string" },
+            "inspection_coverage": { "type": "string" },
+            "enforcement_capability": { "type": "string" },
+            "policy_revision": { "type": "integer", "minimum": 0 },
+            "knowledge_revision": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "timestamp": { "type": "string", "minLength": 1 }
+      }
+    },
+    "UnifiedDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "decision_id",
+        "outcome",
+        "reason_codes",
+        "risk_findings",
+        "evidence_coverage",
+        "applicable_policy",
+        "required_approvals",
+        "inspection_limitations",
+        "model_invoked",
+        "knowledge_revision",
+        "policy_revision",
+        "execution_eligible",
+        "authorization_granted",
+        "enforcement_applied"
+      ],
+      "properties": {
+        "schema_version": { "type": "string", "const": "1.0.0" },
+        "decision_id": { "type": "string", "minLength": 1 },
+        "outcome": { "$ref": "#/definitions/UnifiedDecisionOutcome" },
+        "reason_codes": { "type": "array", "items": { "type": "string" } },
+        "risk_findings": { "type": "array", "items": { "type": "string" } },
+        "trust_breakdown": { "type": "object" },
+        "evidence_coverage": { "type": "string" },
+        "applicable_policy": { "type": "string" },
+        "required_approvals": { "type": "array", "items": { "type": "string" } },
+        "inspection_limitations": { "type": "array", "items": { "type": "string" } },
+        "model_invoked": { "type": "boolean" },
+        "model_version": { "type": ["string", "null"] },
+        "knowledge_revision": { "type": "integer", "minimum": 0 },
+        "policy_revision": { "type": "integer", "minimum": 0 },
+        "expires_at": { "type": ["string", "null"] },
+        "execution_eligible": { "type": "boolean" },
+        "authorization_granted": { "type": "boolean" },
+        "enforcement_applied": { "type": "boolean" }
+      }
+    }
+  }
+}

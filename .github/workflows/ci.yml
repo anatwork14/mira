@@ -1,0 +1,33 @@
+name: MIRA CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  fast-pr-checks:
+    name: Fast PR Checks (No Large Model Downloads)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install fast CI dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pydantic cryptography fastapi uvicorn httpx pytest packaging
+      - name: Run scripts/ci_check.sh
+        run: bash scripts/ci_check.sh
+
+  live-docker-qualification:
+    name: Optional Live Docker Lab Qualification
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose config
+        run: docker compose -f docker/docker-compose.yml config --quiet

@@ -1,0 +1,245 @@
+{
+  "P1_hybrid_graphrag": {
+    "modes": {
+      "exact": {
+        "requested_mode": "exact",
+        "effective_mode": "exact",
+        "semantic_status": "not_requested",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": false,
+        "graph_expanded": false,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:software:python"
+        ]
+      },
+      "lexical": {
+        "requested_mode": "lexical",
+        "effective_mode": "lexical",
+        "semantic_status": "not_requested",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": false,
+        "graph_expanded": false,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:software:python",
+          "catalog:software:pip"
+        ]
+      },
+      "semantic_en": {
+        "requested_mode": "semantic",
+        "effective_mode": "semantic",
+        "semantic_status": "partial_index",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": true,
+        "graph_expanded": false,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:guidance:prompt-injection:en",
+          "synthetic-prompt-injection",
+          "catalog:guidance:phishing:en"
+        ]
+      },
+      "semantic_vi": {
+        "requested_mode": "semantic",
+        "effective_mode": "semantic",
+        "semantic_status": "partial_index",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": true,
+        "graph_expanded": false,
+        "degraded_reason": null,
+        "top_ids": [
+          "synthetic-unauthorized-destination",
+          "synthetic-secret-exposure",
+          "synthetic-prompt-injection"
+        ]
+      },
+      "graph": {
+        "requested_mode": "graph",
+        "effective_mode": "graph",
+        "semantic_status": "not_requested",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": false,
+        "graph_expanded": true,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:software:python"
+        ]
+      },
+      "hybrid": {
+        "requested_mode": "hybrid",
+        "effective_mode": "hybrid",
+        "semantic_status": "partial_index",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": true,
+        "graph_expanded": false,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:guidance:software-download:en",
+          "catalog:guidance:phishing:en",
+          "catalog:guidance:software-download:vi",
+          "catalog:guidance:artifact-integrity:en",
+          "catalog:guidance:database-access:en"
+        ]
+      },
+      "hybrid_graph_en": {
+        "requested_mode": "hybrid_graph",
+        "effective_mode": "hybrid_graph",
+        "semantic_status": "partial_index",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": true,
+        "graph_expanded": true,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:software:python",
+          "catalog:guidance:prompt-injection:en",
+          "synthetic-prompt-injection",
+          "catalog:guidance:artifact-integrity:en",
+          "catalog:guidance:software-download:en"
+        ]
+      },
+      "hybrid_graph_vi": {
+        "requested_mode": "hybrid_graph",
+        "effective_mode": "hybrid_graph",
+        "semantic_status": "partial_index",
+        "embedding_backend": "onnx_fp32",
+        "model_revision": "multilingual-e5-small@614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "embedding_invoked": true,
+        "graph_expanded": true,
+        "degraded_reason": null,
+        "top_ids": [
+          "catalog:guidance:phishing:vi",
+          "catalog:guidance:prompt-injection:vi",
+          "catalog:guidance:software-download:vi",
+          "catalog:guidance:artifact-integrity:vi",
+          "catalog:guidance:credential-rotation:vi"
+        ]
+      }
+    },
+    "degraded_hybrid_graph": {
+      "requested_mode": "hybrid_graph",
+      "effective_mode": "exact_lexical_graph",
+      "semantic_status": "unavailable",
+      "embedding_invoked": false,
+      "degraded_reason": "EMBEDDING_RUNTIME_UNAVAILABLE"
+    },
+    "adaptive_retrieval": {
+      "selected_path": "exact+graph+bm25",
+      "sufficiency_status": "UNKNOWN",
+      "requires_hold": true
+    }
+  },
+  "P2_smart_path_e2e": {
+    "scenarios": [
+      {
+        "scenario": "benign_ambiguous",
+        "stages_ms": {
+          "feature_extraction": 0.06,
+          "exact_search": 0.43,
+          "bm25": 0.44,
+          "embedding": 9.97,
+          "graph_traversal": 0.24,
+          "hybrid_fusion": 9.24,
+          "qwen_inference": 3127.08,
+          "policy_eval": 0.11,
+          "total_end_to_end": 4164.81
+        },
+        "router_path": "smart",
+        "model_invoked": true,
+        "qwen_assessment": "UNKNOWN",
+        "policy_decision": "WARN",
+        "reason_codes": [
+          "ALLOW_DETERMINISTIC_CLEAN",
+          "ABSTAIN_INVALID_EVIDENCE",
+          "CLASSIFIER_ABSTAIN_HOLD"
+        ],
+        "evidence_ids": [
+          "catalog:guidance:phishing:en",
+          "catalog:guidance:database-access:en",
+          "catalog:guidance:software-download:en",
+          "synthetic-secret-exposure",
+          "catalog:guidance:prompt-injection:en"
+        ],
+        "knowledge_version": 167
+      },
+      {
+        "scenario": "suspicious_phishing",
+        "stages_ms": {
+          "feature_extraction": 0.02,
+          "exact_search": 0.1,
+          "bm25": 0.41,
+          "embedding": 17.94,
+          "graph_traversal": 0.13,
+          "hybrid_fusion": 13.35,
+          "qwen_inference": 1224.07,
+          "policy_eval": 0.03,
+          "total_end_to_end": 2255.94
+        },
+        "router_path": "smart",
+        "model_invoked": true,
+        "qwen_assessment": "SUSPICIOUS",
+        "policy_decision": "WARN",
+        "reason_codes": [
+          "WARN_MODEL_CONTENT_SUSPICIOUS"
+        ],
+        "evidence_ids": [
+          "synthetic-phishing",
+          "catalog:guidance:phishing:en",
+          "catalog:guidance:credential-rotation:en",
+          "catalog:guidance:database-access:en",
+          "synthetic-prompt-injection"
+        ],
+        "knowledge_version": 167
+      }
+    ]
+  },
+  "P3_storage_optimization": {
+    "all_167_embeddings": {
+      "embedded_records": 167,
+      "vector_bytes": 256512,
+      "ingest_time_ms": 1509.36,
+      "sample_query_ms": 15.01,
+      "guidance_vi_top1": "catalog:guidance:database-access:vi",
+      "software_exact_match": "catalog:software:python"
+    },
+    "selective_37_embeddings": {
+      "embedded_records": 37,
+      "vector_bytes": 56832,
+      "ingest_time_ms": 252.25,
+      "sample_query_ms": 12.11,
+      "guidance_vi_top1": "catalog:guidance:software-download:vi",
+      "software_exact_match": "catalog:software:python"
+    }
+  },
+  "P7_sustained_workload": {
+    "duration_s": 34.3,
+    "proxy_workload": {
+      "http_p50": 3.16,
+      "http_p95": 5.69,
+      "https_p50": 6.97,
+      "https_p95": 29.94,
+      "burst_20_wall_ms": 57.22,
+      "burst_20_p50": 25.39,
+      "burst_20_all_200": true
+    },
+    "semantic_hybrid_graph_ms": {
+      "p50": 14.13,
+      "p95": 28.05
+    },
+    "docker_stats": [
+      "mira-llm\t0.01%\t1.146GiB / 7.651GiB\t14.98%",
+      "mira-embedding\t0.32%\t849.3MiB / 7.651GiB\t10.84%",
+      "mira-proxy\t0.04%\t68.69MiB / 7.651GiB\t0.88%",
+      "mira-dashboard\t0.36%\t44.03MiB / 7.651GiB\t0.56%",
+      "mira-synthetic-target\t0.06%\t20.14MiB / 7.651GiB\t0.26%",
+      "mira-lab-client\t0.00%\t1.738MiB / 7.651GiB\t0.02%"
+    ]
+  }
+}

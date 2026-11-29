@@ -1,0 +1,15 @@
+/* Porcelain look for popup + options (colours/type only). Values = frontend/src/v3/tokens.css. */
+:root{--canvas:#F7F8FA;--surface:#FFFFFF;--border:#E3E6EB;--border-control:#878E99;--t1:#16181D;--t2:#454B56;--tm:#646B77;--accent:#3451D1;--accent-text:#FFFFFF;--hover:#EEF0F4;--hold:#8A5A00;--hold-bg:#FBF3E2;--deny:#B42318;--allow:#1E7A46;--unknown:#5B6270;--info:#0E6E7E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--t1);font-family:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:.875rem;line-height:1.5}
+h1,h2{font-weight:600;margin:0}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:12px}
+.title{font-size:1rem;font-weight:600;color:var(--t1);margin:0 0 8px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--border);font-size:.8125rem}
+.row:first-of-type{border-top:0}.row span:first-child{color:var(--tm)}.row strong{font-weight:500}
+.muted{color:var(--tm);font-size:.8125rem}
+.note{border-left:3px solid var(--border-control);padding:2px 0 2px 10px;color:var(--t2);font-size:.8125rem}
+button,select{font:inherit;min-height:36px;border-radius:6px;border:1px solid var(--border-control);background:var(--surface);color:var(--t1);padding:0 12px;cursor:pointer}
+button.primary{width:100%;background:var(--accent);border-color:var(--accent);color:var(--accent-text);font-weight:500;margin-top:8px}
+button:hover{background:var(--hover)}button.primary:hover{filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}

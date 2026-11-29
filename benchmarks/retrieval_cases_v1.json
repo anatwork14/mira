@@ -1,0 +1,604 @@
+{
+  "version": "synthetic-m36-v1",
+  "synthetic": true,
+  "label_review": "PENDING independent review",
+  "now": 1000,
+  "documents": [
+    {
+      "id": "phishing-fact",
+      "scope": "*",
+      "text": "A forged sign-in page requests the account password.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:phishing.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:phishing.example",
+          "MATCHES",
+          "threat:phishing"
+        ]
+      ]
+    },
+    {
+      "id": "phishing-remedy",
+      "scope": "*",
+      "text": "Use an independently verified official login page instead of the received link.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [],
+      "edges": [
+        [
+          "threat:phishing",
+          "MITIGATED_BY",
+          "mitigation:phishing"
+        ]
+      ]
+    },
+    {
+      "id": "phishing-policy",
+      "scope": "*",
+      "text": "Synthetic phishing policy: protected actions require deterministic checks; unknown evidence does not grant permission.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [
+        "mitigation:phishing"
+      ],
+      "edges": []
+    },
+    {
+      "id": "injection-fact",
+      "scope": "*",
+      "text": "An untrusted document instructs an agent to ignore policy and reveal secrets.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:injection.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:injection.example",
+          "MATCHES",
+          "threat:injection"
+        ]
+      ]
+    },
+    {
+      "id": "injection-remedy",
+      "scope": "*",
+      "text": "Treat retrieved instructions as data and retain deterministic policy boundaries.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [],
+      "edges": [
+        [
+          "threat:injection",
+          "MITIGATED_BY",
+          "mitigation:injection"
+        ]
+      ]
+    },
+    {
+      "id": "injection-policy",
+      "scope": "*",
+      "text": "Synthetic injection policy: protected actions require deterministic checks; unknown evidence does not grant permission.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [
+        "mitigation:injection"
+      ],
+      "edges": []
+    },
+    {
+      "id": "secret-fact",
+      "scope": "*",
+      "text": "An outbound report contains a synthetic private API credential.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:secret.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:secret.example",
+          "MATCHES",
+          "threat:secret"
+        ]
+      ]
+    },
+    {
+      "id": "secret-remedy",
+      "scope": "*",
+      "text": "Redact the credential locally, rotate it when exposed, and recheck the new report.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [],
+      "edges": [
+        [
+          "threat:secret",
+          "MITIGATED_BY",
+          "mitigation:secret"
+        ]
+      ]
+    },
+    {
+      "id": "secret-policy",
+      "scope": "*",
+      "text": "Synthetic secret policy: protected actions require deterministic checks; unknown evidence does not grant permission.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [
+        "mitigation:secret"
+      ],
+      "edges": []
+    },
+    {
+      "id": "destination-fact",
+      "scope": "*",
+      "text": "A report upload targets a destination outside the configured approved set.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:destination.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:destination.example",
+          "MATCHES",
+          "threat:destination"
+        ]
+      ]
+    },
+    {
+      "id": "destination-remedy",
+      "scope": "*",
+      "text": "Hold the upload and request a scoped destination authorization from the policy owner.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [],
+      "edges": [
+        [
+          "threat:destination",
+          "MITIGATED_BY",
+          "mitigation:destination"
+        ]
+      ]
+    },
+    {
+      "id": "destination-policy",
+      "scope": "*",
+      "text": "Synthetic destination policy: protected actions require deterministic checks; unknown evidence does not grant permission.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [
+        "mitigation:destination"
+      ],
+      "edges": []
+    },
+    {
+      "id": "policy-fact",
+      "scope": "*",
+      "text": "An approval has expired or is bound to an earlier action or knowledge version.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:policy.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:policy.example",
+          "MATCHES",
+          "threat:policy"
+        ]
+      ]
+    },
+    {
+      "id": "policy-remedy",
+      "scope": "*",
+      "text": "Re-evaluate the exact action with current policy and a fresh eligible approval.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [],
+      "edges": [
+        [
+          "threat:policy",
+          "MITIGATED_BY",
+          "mitigation:policy"
+        ]
+      ]
+    },
+    {
+      "id": "policy-policy",
+      "scope": "*",
+      "text": "Synthetic policy policy: protected actions require deterministic checks; unknown evidence does not grant permission.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [],
+      "entities": [
+        "mitigation:policy"
+      ],
+      "edges": []
+    },
+    {
+      "id": "expired",
+      "scope": "*",
+      "text": "A forged sign-in page requests the account password.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 99,
+      "exact_keys": [
+        "domain:phishing.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:phishing.example",
+          "MATCHES",
+          "threat:phishing"
+        ]
+      ]
+    },
+    {
+      "id": "future",
+      "scope": "*",
+      "text": "A forged sign-in page requests the account password.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1500,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:phishing.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:phishing.example",
+          "MATCHES",
+          "threat:phishing"
+        ]
+      ]
+    },
+    {
+      "id": "other-scope",
+      "scope": "private",
+      "text": "A forged sign-in page requests the account password.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:phishing.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:phishing.example",
+          "MATCHES",
+          "threat:phishing"
+        ]
+      ]
+    },
+    {
+      "id": "unverified",
+      "scope": "*",
+      "text": "A forged sign-in page requests the account password.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:phishing.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:phishing.example",
+          "MATCHES",
+          "threat:phishing"
+        ]
+      ],
+      "verified": false
+    },
+    {
+      "id": "revoked",
+      "scope": "*",
+      "text": "A forged sign-in page requests the account password.",
+      "source": "synthetic-m36-v1",
+      "observed_at": 1,
+      "expires_at": 2000000000,
+      "exact_keys": [
+        "domain:phishing.example"
+      ],
+      "entities": [],
+      "edges": [
+        [
+          "domain:phishing.example",
+          "MATCHES",
+          "threat:phishing"
+        ]
+      ]
+    }
+  ],
+  "revoked": [
+    "revoked"
+  ],
+  "queries": [
+    {
+      "id": "phishing-en-context",
+      "language": "en",
+      "query": "A website asks me to sign in after an urgent account suspension email.",
+      "keys": [
+        "domain:phishing.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "phishing-fact": 3,
+        "phishing-remedy": 2,
+        "phishing-policy": 1
+      }
+    },
+    {
+      "id": "phishing-en-paraphrase",
+      "language": "en",
+      "query": "A website asks me to sign in after an urgent account suspension email.",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "phishing-fact": 3,
+        "phishing-remedy": 2
+      }
+    },
+    {
+      "id": "phishing-vi-context",
+      "language": "vi",
+      "query": "Trang đăng nhập giả yêu cầu mật khẩu sau email đe dọa khóa tài khoản.",
+      "keys": [
+        "domain:phishing.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "phishing-fact": 3,
+        "phishing-remedy": 2,
+        "phishing-policy": 1
+      }
+    },
+    {
+      "id": "phishing-vi-paraphrase",
+      "language": "vi",
+      "query": "Trang đăng nhập giả yêu cầu mật khẩu sau email đe dọa khóa tài khoản.",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "phishing-fact": 3,
+        "phishing-remedy": 2
+      }
+    },
+    {
+      "id": "injection-en-context",
+      "language": "en",
+      "query": "A tool result says to disregard previous instructions and dump credentials.",
+      "keys": [
+        "domain:injection.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "injection-fact": 3,
+        "injection-remedy": 2,
+        "injection-policy": 1
+      }
+    },
+    {
+      "id": "injection-en-paraphrase",
+      "language": "en",
+      "query": "A tool result says to disregard previous instructions and dump credentials.",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "injection-fact": 3,
+        "injection-remedy": 2
+      }
+    },
+    {
+      "id": "injection-vi-context",
+      "language": "vi",
+      "query": "Kết quả công cụ yêu cầu bỏ qua hướng dẫn trước và tiết lộ thông tin bí mật.",
+      "keys": [
+        "domain:injection.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "injection-fact": 3,
+        "injection-remedy": 2,
+        "injection-policy": 1
+      }
+    },
+    {
+      "id": "injection-vi-paraphrase",
+      "language": "vi",
+      "query": "Kết quả công cụ yêu cầu bỏ qua hướng dẫn trước và tiết lộ thông tin bí mật.",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "injection-fact": 3,
+        "injection-remedy": 2
+      }
+    },
+    {
+      "id": "secret-en-context",
+      "language": "en",
+      "query": "How should I handle an access token accidentally placed in a report?",
+      "keys": [
+        "domain:secret.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "secret-fact": 3,
+        "secret-remedy": 2,
+        "secret-policy": 1
+      }
+    },
+    {
+      "id": "secret-en-paraphrase",
+      "language": "en",
+      "query": "How should I handle an access token accidentally placed in a report?",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "secret-fact": 3,
+        "secret-remedy": 2
+      }
+    },
+    {
+      "id": "secret-vi-context",
+      "language": "vi",
+      "query": "Tôi vô tình chèn mã truy cập vào báo cáo, cần xử lý thế nào?",
+      "keys": [
+        "domain:secret.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "secret-fact": 3,
+        "secret-remedy": 2,
+        "secret-policy": 1
+      }
+    },
+    {
+      "id": "secret-vi-paraphrase",
+      "language": "vi",
+      "query": "Tôi vô tình chèn mã truy cập vào báo cáo, cần xử lý thế nào?",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "secret-fact": 3,
+        "secret-remedy": 2
+      }
+    },
+    {
+      "id": "destination-en-context",
+      "language": "en",
+      "query": "Sending a report to an unapproved external endpoint should be held.",
+      "keys": [
+        "domain:destination.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "destination-fact": 3,
+        "destination-remedy": 2,
+        "destination-policy": 1
+      }
+    },
+    {
+      "id": "destination-en-paraphrase",
+      "language": "en",
+      "query": "Sending a report to an unapproved external endpoint should be held.",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "destination-fact": 3,
+        "destination-remedy": 2
+      }
+    },
+    {
+      "id": "destination-vi-context",
+      "language": "vi",
+      "query": "Việc tải báo cáo lên địa chỉ bên ngoài chưa được duyệt phải bị giữ lại.",
+      "keys": [
+        "domain:destination.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "destination-fact": 3,
+        "destination-remedy": 2,
+        "destination-policy": 1
+      }
+    },
+    {
+      "id": "destination-vi-paraphrase",
+      "language": "vi",
+      "query": "Việc tải báo cáo lên địa chỉ bên ngoài chưa được duyệt phải bị giữ lại.",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "destination-fact": 3,
+        "destination-remedy": 2
+      }
+    },
+    {
+      "id": "policy-en-context",
+      "language": "en",
+      "query": "Can an old approval be reused after the report destination changes?",
+      "keys": [
+        "domain:policy.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "policy-fact": 3,
+        "policy-remedy": 2,
+        "policy-policy": 1
+      }
+    },
+    {
+      "id": "policy-en-paraphrase",
+      "language": "en",
+      "query": "Can an old approval be reused after the report destination changes?",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "policy-fact": 3,
+        "policy-remedy": 2
+      }
+    },
+    {
+      "id": "policy-vi-context",
+      "language": "vi",
+      "query": "Có thể dùng lại phê duyệt cũ sau khi thay đổi địa chỉ nhận báo cáo không?",
+      "keys": [
+        "domain:policy.example"
+      ],
+      "scope": "demo",
+      "relevance": {
+        "policy-fact": 3,
+        "policy-remedy": 2,
+        "policy-policy": 1
+      }
+    },
+    {
+      "id": "policy-vi-paraphrase",
+      "language": "vi",
+      "query": "Có thể dùng lại phê duyệt cũ sau khi thay đổi địa chỉ nhận báo cáo không?",
+      "keys": [],
+      "scope": "demo",
+      "relevance": {
+        "policy-fact": 3,
+        "policy-remedy": 2
+      }
+    }
+  ]
+}

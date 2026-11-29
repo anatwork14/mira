@@ -1,0 +1,19 @@
+{
+  "models": [
+    {
+      "name": "Qwen/Qwen3.5-0.8B",
+      "local_path": "models/qwen3.5-0.8b-gguf",
+      "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+      "quantization": "Q4_0 / Q8_0 GGUF",
+      "license": "Apache-2.0",
+      "role": "Advisory semantic security & intent assessment (never grants permissions)"
+    },
+    {
+      "name": "intfloat/multilingual-e5-small",
+      "local_path": "models/multilingual-e5-small",
+      "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+      "license": "MIT",
+      "role": "Local dense semantic retrieval for Hybrid GraphRAG"
+    }
+  ]
+}

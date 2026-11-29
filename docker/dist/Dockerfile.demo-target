@@ -1,0 +1,17 @@
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python3.12/ensurepip \
+    && groupadd -g 10001 mira \
+    && useradd -u 10001 -g 10001 -m -s /bin/sh mira \
+    && mkdir -p /srv/target \
+    && chown -R mira:mira /srv/target
+
+WORKDIR /srv/target
+COPY --chown=mira:mira LICENSE /srv/target/LICENSE
+COPY --chown=mira:mira docker/target/server.py /srv/target/server.py
+
+EXPOSE 8080 8443
+USER mira
+
+CMD ["python3", "/srv/target/server.py"]

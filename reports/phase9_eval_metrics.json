@@ -1,0 +1,104 @@
+{
+  "e12_simulated_endpoints": {
+    "1": {
+      "simulated_endpoints": 1,
+      "total_ms": 0.59,
+      "p50_ms": 0.592,
+      "p95_ms": 0.592,
+      "p99_ms": 0.592,
+      "sqlite_bytes": 57496
+    },
+    "5": {
+      "simulated_endpoints": 5,
+      "total_ms": 2.72,
+      "p50_ms": 0.536,
+      "p95_ms": 0.573,
+      "p99_ms": 0.573,
+      "sqlite_bytes": 57496
+    },
+    "20": {
+      "simulated_endpoints": 20,
+      "total_ms": 10.52,
+      "p50_ms": 0.523,
+      "p95_ms": 0.546,
+      "p99_ms": 0.546,
+      "sqlite_bytes": 57496
+    },
+    "100": {
+      "simulated_endpoints": 100,
+      "total_ms": 53.67,
+      "p50_ms": 0.528,
+      "p95_ms": 0.564,
+      "p99_ms": 0.609,
+      "sqlite_bytes": 57496
+    }
+  },
+  "docker_stack_stats": [
+    {
+      "container": "mira-proxy",
+      "cpu": "0.04%",
+      "mem_usage": "63.38MiB / 7.651GiB",
+      "mem_pct": "0.81%"
+    },
+    {
+      "container": "mira-synthetic-target",
+      "cpu": "0.05%",
+      "mem_usage": "20.33MiB / 7.651GiB",
+      "mem_pct": "0.26%"
+    },
+    {
+      "container": "mira-lab-client",
+      "cpu": "0.00%",
+      "mem_usage": "1.652MiB / 7.651GiB",
+      "mem_pct": "0.02%"
+    },
+    {
+      "container": "mira-dashboard",
+      "cpu": "0.30%",
+      "mem_usage": "42.64MiB / 7.651GiB",
+      "mem_pct": "0.54%"
+    },
+    {
+      "container": "mira-llm",
+      "cpu": "0.01%",
+      "mem_usage": "937.9MiB / 7.651GiB",
+      "mem_pct": "11.97%"
+    }
+  ],
+  "catalog_coverage": {
+    "edition": "phase9-reviewed-v1",
+    "software": 30,
+    "publishers": 23,
+    "by_category": {
+      "runtimes": 4,
+      "dev-tools": 4,
+      "browsers": 4,
+      "ai-apps-apis": 4,
+      "db-clients": 2,
+      "package-managers": 3,
+      "productivity": 2,
+      "communication": 3,
+      "remote-access": 2,
+      "os-utilities": 2
+    },
+    "reviewed_official_sources": 7,
+    "missing_official_sources": 23,
+    "by_source": {
+      "reviewed-bootstrap": 7,
+      "mira-authored-identity-metadata": 23
+    },
+    "verification": {
+      "reviewed_identity_metadata": 30,
+      "reviewed_exact_source": 7
+    },
+    "guidance_by_language": {
+      "en": 8,
+      "vi": 8
+    },
+    "freshness": "fresh",
+    "embedded_guidance": 0,
+    "embedded_exact_facts": 0,
+    "embedded_relationships": 0
+  },
+  "benchmark_rss_bytes": 56934400
+}

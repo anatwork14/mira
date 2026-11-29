@@ -1,0 +1,7 @@
+{
+  "$schema": "https://schemas.tauri.app/config/2/capability.json",
+  "identifier": "default",
+  "description": "Least-privilege MIRA Desktop capability: local packaged UI + restricted daemon IPC only",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

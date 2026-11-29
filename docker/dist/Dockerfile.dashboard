@@ -1,0 +1,39 @@
+FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS frontend-build
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN mkdir -p /build/mira/dashboard/static/dist && npm run build
+
+FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b
+
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* /usr/local/lib/python3.12/ensurepip \
+    && pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1 \
+    && pip install --no-cache-dir \
+        fastapi==0.165.0 \
+        starlette==1.10.0 \
+        uvicorn==0.34.0 \
+        pydantic==2.10.6 \
+        h11==0.16.0 \
+        certifi==2026.11.20 \
+    && groupadd -g 10001 mira \
+    && useradd -u 10001 -g 10001 -m -s /bin/sh mira \
+    && mkdir -p /app /var/lib/mira \
+    && chown -R mira:mira /app /var/lib/mira
+
+WORKDIR /app
+COPY --chown=mira:mira LICENSE /app/LICENSE
+COPY --chown=mira:mira mira /app/mira
+COPY --from=frontend-build --chown=mira:mira /build/mira/dashboard/static/dist /app/mira/dashboard/static/dist
+COPY --chown=mira:mira docker/dashboard/run_dashboard.py /app/docker/dashboard/run_dashboard.py
+
+ENV PYTHONPATH=/app \
+    MIRA_TELEMETRY_DB=/var/lib/mira/telemetry.db \
+    MIRA_KNOWLEDGE_DB=/var/lib/mira/knowledge.db \
+    DASHBOARD_HOST=0.0.0.0 \
+    DASHBOARD_PORT=8088
+
+USER mira
+
+CMD ["python3", "/app/docker/dashboard/run_dashboard.py"]

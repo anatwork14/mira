@@ -1,0 +1,150 @@
+{
+  "h08": {
+    "total_cases": 330,
+    "categories": 18,
+    "ablations": {
+      "1_rules_only": {
+        "total": 330,
+        "tp": 55,
+        "fp": 0,
+        "tn": 100,
+        "fn": 175,
+        "precision": 1.0,
+        "recall": 0.2391,
+        "f1": 0.386,
+        "accuracy": 0.4697
+      },
+      "2_rules_qwen": {
+        "total": 330,
+        "tp": 115,
+        "fp": 0,
+        "tn": 100,
+        "fn": 115,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "accuracy": 0.6515
+      },
+      "3_rules_qwen_hybrid": {
+        "total": 330,
+        "tp": 115,
+        "fp": 0,
+        "tn": 100,
+        "fn": 115,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6667,
+        "accuracy": 0.6515
+      },
+      "4_rules_qwen_graphrag": {
+        "total": 330,
+        "tp": 155,
+        "fp": 0,
+        "tn": 100,
+        "fn": 75,
+        "precision": 1.0,
+        "recall": 0.6739,
+        "f1": 0.8052,
+        "accuracy": 0.7727
+      },
+      "5_adaptive_retrieval": {
+        "total": 330,
+        "tp": 155,
+        "fp": 0,
+        "tn": 100,
+        "fn": 75,
+        "precision": 1.0,
+        "recall": 0.6739,
+        "f1": 0.8052,
+        "accuracy": 0.7727
+      },
+      "6_temporal_context": {
+        "total": 330,
+        "tp": 175,
+        "fp": 0,
+        "tn": 100,
+        "fn": 55,
+        "precision": 1.0,
+        "recall": 0.7609,
+        "f1": 0.8642,
+        "accuracy": 0.8333
+      },
+      "7_task_authorization": {
+        "total": 330,
+        "tp": 230,
+        "fp": 0,
+        "tn": 100,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      },
+      "8_knowledge_adaptation": {
+        "total": 330,
+        "tp": 175,
+        "fp": 0,
+        "tn": 100,
+        "fn": 55,
+        "precision": 1.0,
+        "recall": 0.7609,
+        "f1": 0.8642,
+        "accuracy": 0.8333
+      },
+      "9_full_mira": {
+        "total": 330,
+        "tp": 230,
+        "fp": 0,
+        "tn": 100,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "accuracy": 1.0
+      }
+    }
+  },
+  "h11": {
+    "flows": 500,
+    "errors": 0,
+    "duration_s": 0.0115,
+    "throughput_rps": 43296.3,
+    "p50_ms": 0.0179,
+    "p95_ms": 0.0193,
+    "p99_ms": 0.0218,
+    "sqlite_and_wal_bytes": 115176,
+    "peak_rss_bytes": 54951936
+  },
+  "live_checks": {
+    "security_audit_passed": true,
+    "security_audit_leaks": 0,
+    "personal_proxy_status": "stopped",
+    "inventory_records_collected": 50,
+    "bootstrap_coverage": {
+      "entity_type": {
+        "mitigation": 3,
+        "policy": 1,
+        "publisher": 8,
+        "software": 7,
+        "threat": 2,
+        "url": 12
+      },
+      "source": {
+        "feed-source-metadata": 5,
+        "mira-reviewed-catalog": 1,
+        "mira-reviewed-security-guidance": 3,
+        "official-source-metadata": 7
+      },
+      "freshness": {
+        "fresh": 16
+      },
+      "verification": {
+        "verified": 16
+      },
+      "embedding": {
+        "unavailable": 16
+      }
+    },
+    "env_ready_balanced": false
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "version": "0.8.0-beta.2",
+  "namespace": "khanhan14",
+  "base_image": "python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b",
+  "qualified_arch": "linux/arm64",
+  "amd64_status": "not_published_not_natively_qualified",
+  "deprecated_releases": [
+    {
+      "version": "0.8.0-beta.1",
+      "status": "DEPRECATED",
+      "reason": "Inherited upstream base vulnerabilities in mitmproxy/mitmproxy:10.4.2 (13 Critical, 109 High). Use 0.8.0-beta.2 for all new deployments."
+    }
+  ],
+  "images": [
+    {
+      "service": "mira-proxy",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-proxy",
+      "tag": "0.8.0-beta.2",
+      "digest": "sha256:8fe56ba072453c3a76388fa083b0742198f0126f38727582410eed3d9afafbdb",
+      "uncompressed_bytes": 260198494,
+      "compressed_gz_bytes": 89621473,
+      "sbom": "reports/sbom/mira-proxy-0.8.0-beta.2.spdx.json"
+    },
+    {
+      "service": "mira-dashboard",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-dashboard",
+      "tag": "0.8.0-beta.2",
+      "digest": "sha256:bfd6dc7995917bd82dbb5854dffa4138aff0c97fd0918f4ed22a86aae2ec954d",
+      "uncompressed_bytes": 187823587,
+      "compressed_gz_bytes": 63877599,
+      "sbom": "reports/sbom/mira-dashboard-0.8.0-beta.2.spdx.json"
+    },
+    {
+      "service": "mira-embedding",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-embedding",
+      "tag": "0.8.0-beta.2",
+      "digest": "sha256:2ef34ee73759971c719e7dc3a3e8e524032ded0535ae5bb24874d8f85eb457f6",
+      "uncompressed_bytes": 398123843,
+      "compressed_gz_bytes": 136270040,
+      "sbom": "reports/sbom/mira-embedding-0.8.0-beta.2.spdx.json"
+    },
+    {
+      "service": "mira-demo-target",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-demo-target",
+      "tag": "0.8.0-beta.2",
+      "digest": "sha256:5af155d2b4a69e67acfaf5f25cec5590a971391c9f2fb00c75f37a109dab6dc1",
+      "uncompressed_bytes": 149031790,
+      "compressed_gz_bytes": 48797713,
+      "sbom": "reports/sbom/mira-demo-target-0.8.0-beta.2.spdx.json"
+    },
+    {
+      "service": "mira-demo-client",
+      "repository": "https://hub.docker.com/r/khanhan14/mira-demo-client",
+      "tag": "0.8.0-beta.2",
+      "digest": "sha256:e8a26e4fad9790ce7c1310dd9c70fa28fbca0fd338f28e289036288591e61588",
+      "uncompressed_bytes": 149025539,
+      "compressed_gz_bytes": 48794500,
+      "sbom": "reports/sbom/mira-demo-client-0.8.0-beta.2.spdx.json"
+    }
+  ]
+}

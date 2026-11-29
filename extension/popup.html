@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MIRA Browser Companion</title>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="fonts/porcelain.css" />
+    <style>body{width:340px;padding:14px}</style>
+  </head>
+  <body>
+    <main class="panel" aria-labelledby="t">
+      <h1 class="title" id="t">MIRA Browser Companion <span class="muted">v0.9.0</span></h1>
+      <div class="row"><span>MIRA Desktop</span><strong id="conn">Checking…</strong></div>
+      <div class="row"><span>Site</span><span id="origin">-</span></div>
+      <div class="row"><span>Assessment</span><strong id="status">-</strong></div>
+      <div class="row"><span>Trust index</span><span id="cov-score"><span id="score">-</span></span></div>
+      <div class="row"><span>Evidence coverage</span><span id="cov">-</span></div>
+      <div class="row"><span>Knowledge revision</span><span id="rev">-</span></div>
+    </main>
+    <div class="panel">
+      <div class="muted" id="advice">Inspecting active tab origin…</div>
+      <p class="note">This popup only shows an assessment of the site. It does not block anything by itself; blocking is done by MIRA's enforcement rules.</p>
+      <button class="primary" id="open-desktop">Open MIRA Hub</button>
+    </div>
+    <script type="module" src="dist/popup.js"></script>
+  </body>
+</html>

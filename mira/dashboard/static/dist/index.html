@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" class="dark" data-theme="midnight">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MIRA Intelligence Hub 2.1 — MIRA Enterprise Intelligence Hub</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("mira.hub.appearance.v1");
+          var p = raw ? JSON.parse(raw) : {};
+          var t = p && typeof p.theme === "string" ? p.theme : "midnight";
+          var lightThemes = { arctic: 1, paper: 1 };
+          var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var eff = t === "system" ? (sysDark ? "midnight" : "arctic") : t;
+          var isDark = !lightThemes[eff];
+          var el = document.documentElement;
+          el.dataset.theme = eff;
+          el.classList.toggle("dark", isDark);
+          el.style.colorScheme = isDark ? "dark" : "light";
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-DdbUQCja.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-qVs3KEv-.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <template id="mira-workspaces">Home Trust Explorer Security Inbox Software &amp; Exposure Agent Assurance Settings &amp; Knowledge Overview Asset &amp; Software Governance Operations Investigation Appearance Studio</template>
+  </body>
+</html>
