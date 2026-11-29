@@ -111,7 +111,7 @@ describe("Security Inbox sends the real API payloads (spec A.5)", () => {
     setup({ cases: [{ ...aCase, review_status: "resolved" }] }); wrap(<InboxA navigate={nav} preset="personal" locale="en" caseId="case-1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Reopen" })); await waitFor(() => expect(A.inboxReview).toHaveBeenCalledWith("case-1", "pending-review")); cleanup();
     const many = Array.from({ length: 30 }, (_, i) => ({ ...aCase, case_id: `c${i}`, destination_scope: `h${i}.local` })); setup({ cases: many }); wrap(<InboxA navigate={nav} preset="personal" locale="en" />);
-    await screen.findByText("h0.local"); expect(screen.getAllByRole("listitem").length).toBe(25); expect(screen.getByText("Page 1 of 2")).toBeTruthy();
+    await screen.findByText("h0.local"); expect(screen.getAllByRole("row").length).toBe(26); /* header + 25 (Inbox is a table now; edited by WORKER B) */ expect(screen.getByText("Page 1 of 2")).toBeTruthy();
     expect(screen.getByRole("tab", { name: /To review\s*30/ })).toBeTruthy();
   });
   it("shows the failure detail when the API refuses", async () => {

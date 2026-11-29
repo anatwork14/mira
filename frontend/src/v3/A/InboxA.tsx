@@ -5,21 +5,35 @@ import { useT, useV3 } from "../context";
 import { StatusBadge } from "../components/StatusBadge";
 import { Drawer } from "../components/Drawer";
 import { EmptyState, ErrorState, Loading, useToast } from "../components/Feedback";
-import { epistemicState, reviewState, trustState, decisionState } from "../state";
+import { epistemicState, reviewState, trustState, decisionState, SEVERITY } from "../state";
+import "./strings.B";
 import { outcomeText, reasonText } from "../i18n";
-import { clockTime } from "../time";
+import { clockTime, formatNum } from "../time";
 import { Dl, Field, PageHeader, Pager, paginate, Section, sortFindings, useTime } from "./parts";
 
 type Tab = "pending-review" | "resolved" | "rejected" | "all";
+type Sort = "recent" | "severity";
+// Component-local styles (own class prefix `ib-`, semantic tokens only) so this page does not depend on a.css edits.
+const IB_CSS = `.ib-wrap{overflow-x:auto;margin-top:var(--space-3)}
+.ib-table{width:100%;border-collapse:collapse;min-width:860px}
+.ib-table th{text-align:left;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--color-border-control);color:var(--color-text-muted);font-weight:500}
+.ib-table td{padding:var(--space-3);border-bottom:1px solid var(--color-border);vertical-align:top}
+.ib-table tbody tr{cursor:pointer}.ib-table tbody tr:hover{background:var(--color-hover)}.ib-table tbody tr[data-selected="true"]{background:var(--color-selected)}
+.ib-open{all:unset;cursor:pointer;display:block;font-family:var(--font-mono);font-size:var(--fs-body);font-weight:500;color:var(--color-text-1)}
+.ib-open:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:4px}
+.ib-sort{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-3)}`;
 const TABS: Tab[] = ["pending-review", "resolved", "rejected", "all"];
 
 /** Security Inbox (spec A.5): underline tabs with counts, 64 px hairline rows, 25/page, 520 px drawer, real ReviewStatus actions. */
 export default function InboxA({ caseId, navigate }: InboxPageProps) {
   const t = useT(); const { locale } = useV3(); const { rel } = useTime(); const toast = useToast();
-  const inbox = useInbox(); const [tab, setTab] = useState<Tab>("pending-review"); const [page, setPage] = useState(1);
+  const inbox = useInbox(); const [tab, setTab] = useState<Tab>("pending-review"); const [page, setPage] = useState(1); const [sort, setSort] = useState<Sort>("recent");
   const cases = inbox.data || [];
   const counts = useMemo(() => ({ "pending-review": cases.filter((c) => c.review === "pending-review").length, resolved: cases.filter((c) => c.review === "resolved").length, rejected: cases.filter((c) => c.review === "rejected").length, all: cases.length }), [cases]);
-  const list = tab === "all" ? cases : cases.filter((c) => c.review === tab); const pg = paginate(list, page);
+  const filtered = tab === "all" ? cases : cases.filter((c) => c.review === tab);
+  const list = useMemo(() => [...filtered].sort((a, b) => sort === "severity" ? SEVERITY[b.worst.state] - SEVERITY[a.worst.state] || (b.lastSeen || 0) - (a.lastSeen || 0) : (b.lastSeen || 0) - (a.lastSeen || 0)), [filtered, sort]);
+  const pg = paginate(list, page);
+  const emptyKey = tab === "pending-review" ? "pending" : tab === "resolved" ? "resolved" : tab === "rejected" ? "rejected" : "all";
   const selected = caseId ? cases.find((c) => c.id === caseId) : undefined;
   return (
     <>
@@ -32,21 +46,30 @@ export default function InboxA({ caseId, navigate }: InboxPageProps) {
           </button>))}
       </div>
       <div id="a-inbox-panel" role="tabpanel" aria-labelledby={`a-tab-${tab}`}>
-        {inbox.loading && !inbox.data ? <Loading rows={5} /> : inbox.error && !inbox.data ? <ErrorState message={inbox.error} onRetry={inbox.reload} /> : list.length === 0 ? <EmptyState title={t("a.inbox.empty")} detail={t("a.inbox.emptyHint")} /> : (
+        {inbox.loading && !inbox.data ? <Loading rows={5} /> : inbox.error && !inbox.data ? <ErrorState message={inbox.error} onRetry={inbox.reload} /> : list.length === 0 ? <EmptyState title={t(`a.inb.empty.${emptyKey}`)} detail={emptyKey === "pending" ? t("a.inb.empty.pendingHint") : t("a.inbox.emptyHint")} /> : (
           <>
-            <ul className="a-rows" aria-label={t("nav.inbox")}>
-              {pg.rows.map((c) => (
-                <li key={c.id}>
-                  <button type="button" className="a-row a-row--case a-rowbtn" onClick={() => navigate({ page: "inbox", caseId: c.id })}>
-                    <StatusBadge info={c.worst} />
-                    <span><span className="t-body a-strong v3-mono">{c.scope}</span><br /><span className="t-caption v3-muted">{t(epistemicState(c.epistemic).labelKey)}</span></span>
-                    <span className="t-body-small v3-secondary">{c.findings[0] ? reasonText(locale, sortFindings(c.findings)[0]) : "—"}{c.findings.length > 1 ? ` (+${c.findings.length - 1})` : ""}</span>
-                    <span className="t-body-small v3-secondary">{c.outcomes.length ? `${c.outcomes.slice(0, 2).map((o) => outcomeText(locale, o)).join(", ")}${c.outcomes.length > 2 ? ` (+${c.outcomes.length - 2})` : ""}` : "—"}</span>
-                    <span className="t-body-small v3-num">{c.eventCount} {t(c.eventCount === 1 ? "common.event" : "common.events")}</span>
-                    <span className="t-caption v3-muted v3-num">{rel(c.lastSeen)}</span>
-                  </button>
-                </li>))}
-            </ul>
+            <style>{IB_CSS}</style>
+            <div className="ib-sort"><label className="t-caption v3-muted" htmlFor="ib-sort">{t("a.inb.sortLabel")}</label>
+              <select id="ib-sort" className="v3-select" value={sort} onChange={(e) => { setSort(e.target.value as Sort); setPage(1); }}><option value="recent">{t("a.inb.sort.recent")}</option><option value="severity">{t("a.inb.sort.severity")}</option></select></div>
+            <div className="ib-wrap">
+              <table className="ib-table" aria-label={t("nav.inbox")}>
+                <thead><tr className="t-label">
+                  <th scope="col">{t("a.inb.col.decision")}</th><th scope="col">{t("a.inb.col.destination")}</th><th scope="col">{t("a.inb.col.reason")}</th><th scope="col">{t("a.inb.col.dispatch")}</th>
+                  <th scope="col">{t("a.inb.col.events")}</th><th scope="col">{t("a.inb.col.seen")}</th><th scope="col">{t("a.inb.col.review")}</th></tr></thead>
+                <tbody>
+                  {pg.rows.map((c) => (
+                    <tr key={c.id} data-selected={c.id === caseId || undefined} onClick={() => navigate({ page: "inbox", caseId: c.id })}>
+                      <td><StatusBadge info={c.worst} /></td>
+                      <td><button type="button" className="ib-open" onClick={(e) => { e.stopPropagation(); navigate({ page: "inbox", caseId: c.id }); }}>{c.scope}</button><span className="t-caption v3-muted">{t(epistemicState(c.epistemic).labelKey)}</span></td>
+                      <td className="t-body-small v3-secondary">{c.findings[0] ? reasonText(locale, sortFindings(c.findings)[0]) : "—"}{c.findings.length > 1 ? ` (+${c.findings.length - 1})` : ""}</td>
+                      <td className="t-body-small v3-secondary">{c.outcomes.length ? `${c.outcomes.slice(0, 2).map((o) => outcomeText(locale, o)).join(", ")}${c.outcomes.length > 2 ? ` (+${c.outcomes.length - 2})` : ""}` : "—"}</td>
+                      <td className="t-body-small v3-num">{formatNum(locale, c.eventCount)}</td>
+                      <td className="t-caption v3-muted v3-num">{rel(c.lastSeen)}</td>
+                      <td><StatusBadge info={reviewState(c.review)} /></td>
+                    </tr>))}
+                </tbody>
+              </table>
+            </div>
             <Pager page={pg.page} pages={pg.pages} onPage={setPage} />
           </>)}
       </div>
@@ -73,6 +96,15 @@ function CaseDrawer({ c, onClose, review, dismiss, toast }: { c: NormCase; onClo
   return (
     <Drawer open onClose={onClose} width={520} title={c.scope} footer={footer}>
       <p className="a-inlinegap"><StatusBadge info={rs} /><StatusBadge info={epistemicState(c.epistemic)} /></p>
+      <Section id="a-case-glance" title={t("a.inb.glance")}>
+        <Dl items={[
+          [t("a.inb.g.observed"), t("a.inb.g.observedV", { n: formatNum(locale, c.eventCount), first: Number.isNaN(c.firstSeen) ? "—" : clockTime(c.firstSeen), last: Number.isNaN(c.lastSeen) ? "—" : clockTime(c.lastSeen) })],
+          [t("a.inb.g.assessment"), <span key="as"><StatusBadge info={epistemicState(c.epistemic)} /> <span className="v3-secondary">{t(`a.inb.assess.${c.epistemic}`) === `a.inb.assess.${c.epistemic}` ? "" : t(`a.inb.assess.${c.epistemic}`)}</span></span>],
+          [t("a.inb.g.decision"), <span key="dc"><StatusBadge info={c.worst} /> <span className="v3-secondary">{t("a.inb.g.decisionV")}</span></span>],
+          [t("a.inb.g.dispatch"), <span key="dp">{c.outcomes.length ? c.outcomes.map((o) => outcomeText(locale, o)).join(", ") : "—"}{c.outcomes.includes("BLOCKED_BEFORE_UPSTREAM") ? <> <span className="v3-secondary">· {t("a.inb.notReached")}</span></> : null}</span>],
+          [t("a.inb.g.review"), <StatusBadge key="rv" info={rs} />],
+        ]} />
+      </Section>
       <Section id="a-case-what" title={t("a.inbox.what")}>
         <ul className="a-rows a-timeline">
           {c.timeline.map((x, i) => (
