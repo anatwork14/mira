@@ -67,9 +67,9 @@
 .v3-toast{padding:10px 14px;border-radius:var(--radius-control);background:var(--color-text-1);color:var(--color-canvas);font-size:var(--fs-body-small);box-shadow:var(--shadow-elevated)}.v3-toast[data-kind="error"]{background:var(--state-deny);color:#fff}
 
 /* Prototype switch (only rendered in dev or when ?proto= is present) */
-.v3-protoswitch{display:inline-flex;border:1px solid var(--color-border-control);border-radius:var(--radius-control);overflow:hidden}
-.v3-protoswitch button{min-width:32px;min-height:28px;border:0;background:transparent;color:var(--color-text-2);font:inherit;font-size:var(--fs-caption);cursor:pointer}
-.v3-protoswitch button[aria-pressed="true"]{background:var(--color-accent);color:var(--color-accent-text)}
+.v3-segmented{display:inline-flex;border:1px solid var(--color-border-control);border-radius:var(--radius-control);overflow:hidden}
+.v3-segmented button{min-width:32px;min-height:28px;border:0;background:transparent;color:var(--color-text-2);font:inherit;font-size:var(--fs-caption);cursor:pointer}
+.v3-segmented button[aria-pressed="true"]{background:var(--color-accent);color:var(--color-accent-text)}
 
 /* Bridge: legacy pages (still using the old --bg-* variables) inherit the active direction's tokens inside the new shell. */
 .v3-legacy{--bg-app:var(--color-canvas);--bg-primary:var(--color-canvas);--bg-sidebar:var(--color-sidebar);--bg-card:var(--color-surface);--bg-surface:var(--color-surface);--bg-elevated:var(--color-hover);

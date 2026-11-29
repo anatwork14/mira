@@ -8,12 +8,13 @@ import { StatusBadge } from "../components/StatusBadge";
 import { connectionState } from "../state";
 import { t3 } from "../i18n";
 import { Palette } from "./Palette";
+import { APP_VERSION } from "../version";
 
 const K_COLLAPSED = "mira.hub.v3.A.sidebar.collapsed";
 const read = () => { try { return window.localStorage.getItem(K_COLLAPSED) === "1"; } catch { return false; } };
 
 /** Porcelain shell: grouped sidebar (232 / 64 px) + content column (max 1120 px). The 56 px header is a Tauri drag region; its buttons opt out by being interactive elements (verify-native). */
-export default function ShellA({ children, route, navigate, preset, setPreset, locale, setLocale, connection, retryConnection, proto, setProto, showProtoSwitch }: ShellProps) {
+export default function ShellA({ children, route, navigate, preset, setPreset, locale, setLocale, connection, retryConnection }: ShellProps) {
   const t = (k: string, v?: Record<string, string | number>) => t3(locale, k, v);
   const [collapsed, setCollapsed] = useState(read); const [palette, setPalette] = useState(false);
   useEffect(() => { try { window.localStorage.setItem(K_COLLAPSED, collapsed ? "1" : "0"); } catch { /* ignore */ } }, [collapsed]);
@@ -29,7 +30,7 @@ export default function ShellA({ children, route, navigate, preset, setPreset, l
       <a className="v3-skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("shell.skip")}</a>
       <aside className="a-sidebar" aria-label={t("shell.navigation")}>
         <div className="a-sidebar__top">
-          <div className="a-brand"><span className="a-brand__mark" aria-hidden="true">M</span>{!collapsed && <div><div className="t-subsection">MIRA</div><div className="t-caption v3-muted">Hub 3 · A</div></div>}</div>
+          <div className="a-brand"><span className="a-brand__mark" aria-hidden="true">M</span>{!collapsed && <div><div className="t-subsection">MIRA</div><div className="t-caption v3-muted">v{APP_VERSION}</div></div>}</div>
           <button type="button" className="v3-iconbtn" aria-expanded={!collapsed} aria-label={collapsed ? t("a.nav.expand") : t("a.nav.collapse")} onClick={() => setCollapsed((v) => !v)}><Icon name={collapsed ? "ChevronRight" : "ChevronLeft"} size={18} /></button>
         </div>
         <nav className="a-nav">
@@ -56,9 +57,7 @@ export default function ShellA({ children, route, navigate, preset, setPreset, l
                   {(["personal", "developer", "admin", "research"] as PresetId[]).map((p) => <option key={p} value={p}>{t(`preset.${p}`)}</option>)}
                 </select></label>
               <div className="a-field"><span className="t-caption v3-muted" id="a-lang">{t("shell.language")}</span>
-                <div className="v3-protoswitch" role="group" aria-labelledby="a-lang">{(["en", "vi"] as const).map((l) => <button key={l} type="button" aria-pressed={locale === l} onClick={() => setLocale(l)}>{l.toUpperCase()}</button>)}</div></div>
-              {showProtoSwitch && <div className="a-field"><span className="t-caption v3-muted" id="a-proto">{t("shell.proto")}</span>
-                <div className="v3-protoswitch" role="group" aria-labelledby="a-proto">{(["A", "B", "C"] as const).map((p) => <button key={p} type="button" aria-pressed={proto === p} onClick={() => setProto(p)}>{p}</button>)}</div></div>}
+                <div className="v3-segmented" role="group" aria-labelledby="a-lang">{(["en", "vi"] as const).map((l) => <button key={l} type="button" aria-pressed={locale === l} onClick={() => setLocale(l)}>{l.toUpperCase()}</button>)}</div></div>
             </>
           ) : (<div className="a-conn" role="status" title={t(conn.labelKey)}><StatusBadge info={conn} iconOnly /></div>)}
         </div>

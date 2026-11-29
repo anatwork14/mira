@@ -1,4 +1,4 @@
-/* Hub V3 semantic tokens per direction (spec docs/HUB_V3_DESIGN_SPEC_DRAFT.md §A/§B/§C). Components read these names only. */
+/* Hub V3 semantic tokens: Porcelain (the only design). Components read these names only. */
 :root{
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-7:32px;--space-8:48px;
   --ease:cubic-bezier(.2,.8,.2,1);--radius-badge:6px;
@@ -18,32 +18,4 @@
   --fs-display:2rem;--lh-display:2.5rem;--fw-display:600;--fs-page-title:1.5rem;--lh-page-title:2rem;--fw-page-title:600;--fs-section-title:1.125rem;--lh-section-title:1.625rem;--fw-section-title:600;
   --fs-subsection:1rem;--lh-subsection:1.5rem;--fw-subsection:600;--fs-body:.9375rem;--lh-body:1.5rem;--fw-body:400;--fs-body-small:.875rem;--lh-body-small:1.375rem;--fw-body-small:400;
   --fs-label:.8125rem;--lh-label:1.25rem;--fw-label:500;--fs-caption:.75rem;--lh-caption:1.125rem;--fw-caption:400;--fs-metric:1.75rem;--lh-metric:2.25rem;--fw-metric:600;--fs-code:.8125rem;--lh-code:1.25rem;
-}
-/* ------------------------------ B — Graphite (dark, dense console) ------------------------------ */
-:root[data-proto="B"]{
-  color-scheme:dark;
-  --font-ui:"Inter",var(--font-system);
-  --color-canvas:#0E0F11;--color-sidebar:#121316;--color-surface:#17181C;--color-elevated:#1E2025;--shadow-elevated:none;
-  --color-border:#26282E;--color-border-control:#6B707B;--color-text-1:#ECEDEF;--color-text-2:#B4B7BE;--color-text-muted:#8E929B;
-  --color-accent:#8EA4FF;--color-accent-text:#0E0F11;--color-hover:#1F2126;--color-selected:#252A3D;--color-focus:#8EA4FF;--color-disabled-bg:#1A1B1F;--color-disabled-text:#5C6069;
-  --state-allow:#4CC38A;--state-allow-bg:rgb(76 195 138 / .12);--state-hold:#E2B340;--state-hold-bg:rgb(226 179 64 / .12);--state-deny:#F2685F;--state-deny-bg:rgb(242 104 95 / .14);
-  --state-unknown:#A0A6B0;--state-unknown-bg:transparent;--state-degraded:#F0883E;--state-degraded-bg:rgb(240 136 62 / .12);--state-unsupported:#B79AF2;--state-unsupported-bg:transparent;--state-info:#5BC0DE;--state-info-bg:transparent;--state-neutral:#8E929B;--state-neutral-bg:transparent;
-  --radius-control:6px;--radius-panel:8px;--radius-dialog:12px;--dur-hover:120ms;--dur-panel:180ms;--badge-h:20px;--badge-px:6px;
-  --fs-display:1.25rem;--lh-display:1.75rem;--fw-display:600;--fs-page-title:1.25rem;--lh-page-title:1.75rem;--fw-page-title:600;--fs-section-title:1rem;--lh-section-title:1.5rem;--fw-section-title:600;
-  --fs-subsection:.875rem;--lh-subsection:1.25rem;--fw-subsection:600;--fs-body:.875rem;--lh-body:1.375rem;--fw-body:400;--fs-body-small:.8125rem;--lh-body-small:1.25rem;--fw-body-small:400;
-  --fs-label:.8125rem;--lh-label:1rem;--fw-label:500;--fs-caption:.75rem;--lh-caption:1rem;--fw-caption:400;--fs-metric:1.25rem;--lh-metric:1.75rem;--fw-metric:600;--fs-code:.8125rem;--lh-code:1.25rem;
-}
-/* ------------------------------ C — Atelier (warm light, guided) ------------------------------ */
-:root[data-proto="C"]{
-  color-scheme:light;
-  --font-ui:"Be Vietnam Pro",var(--font-system);
-  --color-canvas:#F6F3EE;--color-sidebar:#EFEAE2;--color-surface:#FFFDF9;--color-elevated:#FFFFFF;--shadow-elevated:0 1px 2px rgb(31 27 22 / .06),0 4px 16px rgb(31 27 22 / .06);
-  --color-border:#E4DDD2;--color-border-control:#928775;--color-text-1:#1F1B16;--color-text-2:#4A4238;--color-text-muted:#6A6156;
-  --color-accent:#2F4A7A;--color-accent-text:#FFFFFF;--color-hover:#F2EDE5;--color-selected:#E6ECF5;--color-focus:#2F4A7A;--color-disabled-bg:#EFEAE2;--color-disabled-text:#A39A8D;
-  --state-allow:#2F7A4F;--state-allow-bg:#E9F3EC;--state-hold:#865A08;--state-hold-bg:#F8EEDB;--state-deny:#A8321F;--state-deny-bg:#F9E7E3;
-  --state-unknown:#6A6156;--state-unknown-bg:transparent;--state-degraded:#A34B0B;--state-degraded-bg:#FBEBDD;--state-unsupported:#6A4E8C;--state-unsupported-bg:transparent;--state-info:#2C6E78;--state-info-bg:transparent;--state-neutral:#6A6156;--state-neutral-bg:transparent;
-  --radius-control:8px;--radius-panel:12px;--radius-dialog:16px;--dur-hover:160ms;--dur-panel:240ms;--badge-h:22px;--badge-px:8px;
-  --fs-display:2.25rem;--lh-display:2.75rem;--fw-display:600;--fs-page-title:1.75rem;--lh-page-title:2.25rem;--fw-page-title:600;--fs-section-title:1.25rem;--lh-section-title:1.75rem;--fw-section-title:600;
-  --fs-subsection:1.0625rem;--lh-subsection:1.5rem;--fw-subsection:600;--fs-body:.9375rem;--lh-body:1.6rem;--fw-body:400;--fs-body-small:.875rem;--lh-body-small:1.375rem;--fw-body-small:400;
-  --fs-label:.875rem;--lh-label:1.25rem;--fw-label:500;--fs-caption:.8125rem;--lh-caption:1.125rem;--fw-caption:400;--fs-metric:2rem;--lh-metric:2.5rem;--fw-metric:600;--fs-code:.8125rem;--lh-code:1.25rem;
 }
