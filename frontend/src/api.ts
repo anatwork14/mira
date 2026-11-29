@@ -108,6 +108,12 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
     }),
+  decideApproval: (approvalId: string, decision: "APPROVE_ONCE" | "DENY" | "REVOKE", adminToken?: string) =>
+    reqJson<any>(`/api/governance/approvals/${encodeURIComponent(approvalId)}/decide`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(adminToken ? { "X-MIRA-Admin-Token": adminToken } : {}) },
+      body: JSON.stringify({ decision }),
+    }),
   agents: () => reqJson<any>("/api/agents"),
   tasks: () => reqJson<any>("/api/tasks"),
   revokeTask: (taskId: string, reason: string, adminToken?: string) =>
