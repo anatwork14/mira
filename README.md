@@ -4,7 +4,7 @@
 
 **Core philosophy:** *Observe everything within the declared enforcement boundary. Compute only what matters. Remember what is useful. Act on verified evidence.*
 
-*(Proposed license: Apache-2.0, pending maintainer release authorization. Current candidate: `v0.8.0-beta.1`.)*
+*(License: MIT, see [LICENSE](LICENSE). **AI agents / CLI tools: start with [AGENTS.md](AGENTS.md).**)*
 
 ---
 
@@ -39,7 +39,7 @@ PYTHONPATH=. .venv/bin/python scripts/run_flagship_demo.py
 - **In-Process Policy & Control-Plane Latency:** Sub-millisecond (`p50 < 1 ms` for deterministic rules, `p99 = 0.609 ms` across 100 simulated enterprise endpoints).
 
 ## 8. Security Evaluation
-- **Unit & Integration Suite:** `338+` tests passing.
+- **Unit & Integration Suite:** run with the commands in [AGENTS.md](AGENTS.md).
 - **Live 5-Container Docker Qualification:** `43/43` cumulative live tests passing across MVP, Software, Temporal, Agent, Knowledge, and Enterprise Pilot suites.
 - See [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and [reports/PHASE9_SCIENTIFIC_AUDIT.md](reports/PHASE9_SCIENTIFIC_AUDIT.md).
 

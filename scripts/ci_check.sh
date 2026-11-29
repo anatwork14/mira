@@ -4,8 +4,8 @@
 set -euo pipefail
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
-if [ -x "/Users/teobun/Desktop/workspace/projects/mira/.venv/bin/python" ] && [ "${PYTHON_BIN}" = "python3" ]; then
-  PYTHON_BIN="/Users/teobun/Desktop/workspace/projects/mira/.venv/bin/python"
+if [ -x ".venv/bin/python" ] && [ "${PYTHON_BIN}" = "python3" ]; then
+  PYTHON_BIN=".venv/bin/python"
 fi
 
 echo "=== 1. Python syntax check (py_compile) ==="

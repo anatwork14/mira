@@ -14,7 +14,7 @@ services:
       - "--port"
       - "8080"
     volumes:
-      - /Users/teobun/Desktop/workspace/projects/mira/models:/models:ro
+      - ../models:/models:ro
     networks:
       - control_net
     restart: unless-stopped
@@ -54,7 +54,7 @@ services:
         -s /app/docker/proxy/mitm_entry.py
     volumes:
       - ../:/app:ro
-      - /Users/teobun/Desktop/workspace/projects/mira/models:/models:ro
+      - ../models:/models:ro
       - ./ca/out:/certs:ro
       - mira_telemetry:/var/lib/mira
     environment:
@@ -120,7 +120,7 @@ services:
     container_name: mira-dashboard
     volumes:
       - ../:/app:ro
-      - /Users/teobun/Desktop/workspace/projects/mira/models:/models:ro
+      - ../models:/models:ro
       - mira_telemetry:/var/lib/mira
     environment:
       - PYTHONPATH=/app
