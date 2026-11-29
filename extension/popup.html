@@ -3,28 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <title>MIRA Browser Companion</title>
-    <style>
-      body { width: 340px; margin: 0; padding: 14px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #060b16; color: #f1f5f9; }
-      .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
-      .title { font-size: 13px; font-weight: 700; color: #14b8a6; }
-      .row { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
-      .muted { color: #94a3b8; font-size: 11px; }
-      button { width: 100%; padding: 8px; border-radius: 8px; border: 0; background: #14b8a6; color: #042f2e; font-weight: 600; cursor: pointer; margin-top: 6px; }
-    </style>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="fonts/porcelain.css" />
+    <style>body{width:340px;padding:14px}</style>
   </head>
   <body>
-    <div class="card">
-      <div class="title">MIRA Browser Companion (v0.9.0)</div>
-      <div class="row"><span>Desktop / Daemon</span><strong id="conn">Checking...</strong></div>
-      <div class="row"><span>Origin</span><span id="origin">-</span></div>
-      <div class="row"><span>Trust Status</span><strong id="status">-</strong></div>
-      <div class="row"><span>Trust Index</span><span id="score">-</span></div>
-      <div class="row"><span>Evidence Coverage</span><span id="cov">-</span></div>
-      <div class="row"><span>KB Revision</span><span id="rev">-</span></div>
-    </div>
-    <div class="card">
-      <div class="muted" id="advice">Inspecting active tab origin...</div>
-      <button id="open-desktop">Open MIRA Desktop / Hub</button>
+    <main class="panel" aria-labelledby="t">
+      <h1 class="title" id="t">MIRA Browser Companion <span class="muted">v0.9.0</span></h1>
+      <div class="row"><span>MIRA Desktop</span><strong id="conn">Checking…</strong></div>
+      <div class="row"><span>Site</span><span id="origin">-</span></div>
+      <div class="row"><span>Assessment</span><strong id="status">-</strong></div>
+      <div class="row"><span>Trust index</span><span id="cov-score"><span id="score">-</span></span></div>
+      <div class="row"><span>Evidence coverage</span><span id="cov">-</span></div>
+      <div class="row"><span>Knowledge revision</span><span id="rev">-</span></div>
+    </main>
+    <div class="panel">
+      <div class="muted" id="advice">Inspecting active tab origin…</div>
+      <p class="note">This popup only shows an assessment of the site. It does not block anything by itself; blocking is done by MIRA's enforcement rules.</p>
+      <button class="primary" id="open-desktop">Open MIRA Hub</button>
     </div>
     <script type="module" src="dist/popup.js"></script>
   </body>

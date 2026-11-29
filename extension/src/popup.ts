@@ -18,10 +18,11 @@ async function init() {
     setText("origin", origin);
     chrome.runtime.sendMessage({ type: "ASSESS_ORIGIN", origin }, (res: any) => {
       if (!res) {
-        setText("conn", "Disconnected");
+        setText("conn", "Not connected");
         return;
       }
-      setText("conn", res.status === "disconnected" ? "Disconnected" : "Connected");
+      // Honest connection wording: "Connected" only when the assessment actually came from MIRA Desktop.
+      setText("conn", res.status === "disconnected" ? "Not connected" : res.status === "unsupported" ? "Not contacted (page type not covered)" : "Connected");
       setText("status", res.trustStatus || "UNKNOWN");
       setText("score", res.trustScore !== null ? String(res.trustScore) : "N/A");
       setText("cov", res.evidenceCoverage || "NONE");
