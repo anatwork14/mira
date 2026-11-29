@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Hub V3 typography lab</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* Throwaway lab. Params: ?v=a|b|c (a=Be Vietnam Pro, b=Inter, c=system stack) &scale=1|1.1|1.25 (root font-size multiplier) &t=dark|light &cols=1|3 */
+:root{--sys:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;--mono:"JBM",ui-monospace,Menlo,Consolas,monospace;
+ --canvas:#0b1220;--surface:#111a2c;--border:#243049;--t1:#f3f6fb;--t2:#c3cddd;--tm:#8fa0b8;--accent:#2dd4bf;--deny:#fb7185;--allow:#34d399;--warn:#fbbf24}
+:root[data-t=light]{--canvas:#f7f6f3;--surface:#ffffff;--border:#dedbd3;--t1:#1b1f27;--t2:#434b5a;--tm:#667085;--accent:#0f766e;--deny:#b42318;--allow:#157347;--warn:#9a6700}
+html{font-size:calc(16px*var(--scale,1))}
+body{margin:0;background:var(--canvas);color:var(--t1);font-family:var(--fam);font-size:.9375rem;line-height:1.55;-webkit-font-smoothing:antialiased}
+.wrap{padding:1.5rem 2rem;max-width:1400px;margin:auto}
+.grid{display:grid;gap:1.25rem}.grid.c3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1.25rem}
+.badge{display:inline-block;font-size:.75rem;line-height:1.4;padding:.1rem .5rem;border:1px solid var(--border);border-radius:6px;color:var(--tm);font-family:var(--mono)}
+.display{font-size:2rem;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0 0 .25rem}
+.page-title{font-size:1.5rem;line-height:1.3;font-weight:600;margin:1rem 0 .25rem}
+.section-title{font-size:1.125rem;line-height:1.35;font-weight:600;margin:1rem 0 .25rem}
+.subsection{font-size:1rem;line-height:1.4;font-weight:600;margin:.75rem 0 .25rem}
+.body{font-size:.9375rem;line-height:1.55;margin:.25rem 0;color:var(--t2)}
+.body-small{font-size:.875rem;line-height:1.5;margin:.25rem 0;color:var(--t2)}
+.label{font-size:.8125rem;line-height:1.4;font-weight:500;color:var(--tm)}
+.caption{font-size:.75rem;line-height:1.4;color:var(--tm)}
+.metric{font-size:1.75rem;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+.code{font-family:var(--mono);font-size:.8125rem;line-height:1.5}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:.5rem 0}
+.metrics>div{border:1px solid var(--border);border-radius:8px;padding:.75rem}
+table{width:100%;border-collapse:collapse;font-size:.875rem;line-height:1.5}
+th{text-align:left;font-size:.8125rem;font-weight:500;color:var(--tm);padding:.5rem .6rem;border-bottom:1px solid var(--border)}
+td{padding:.5rem .6rem;border-bottom:1px solid var(--border)} td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.d{color:var(--deny);font-weight:600}.a{color:var(--allow);font-weight:600}.w{color:var(--warn);font-weight:600}
+pre.code{margin:.5rem 0;padding:.75rem;border:1px solid var(--border);border-radius:8px;background:var(--canvas);overflow:auto}
+.stress{font-size:1.5rem;line-height:1.3;margin:.25rem 0;color:var(--t1)}
+.tag{display:inline-block;font-size:.75rem;color:var(--canvas);background:var(--accent);padding:.05rem .45rem;border-radius:5px;font-weight:600;margin-right:.5rem}
+hr{border:0;border-top:1px solid var(--border);margin:1rem 0}
+</style></head>
+<body><div class="wrap" id="root"></div>
+<script>
+const Q=new URLSearchParams(location.search);const FAM={a:'"BVP",var(--sys)',b:'"INT",var(--sys)',c:'var(--sys)'};const NAME={a:'A · Be Vietnam Pro',b:'B · Inter',c:'C · System stack'};
+const scale=parseFloat(Q.get('scale')||'1');const cols=Q.get('cols')||'1';const t=Q.get('t')||'dark';
+document.documentElement.dataset.t=t;document.documentElement.style.setProperty('--scale',scale);
+const VI={
+ display:'Hoạt động trực tiếp',
+ pageTitle:'Không gian điều tra',
+ section:'Bằng chứng & nguồn gốc',
+ sub:'Quyết định chính sách và kết quả thực thi',
+ body:'MIRA chỉ kiểm tra lưu lượng proxy HTTP/HTTPS tường minh. Lưu lượng bị chặn phản ánh thực thi chính sách, không mặc định là mã độc. Mọi quyết định đều có lý do và bằng chứng đi kèm.',
+ small:'Tùy chỉnh chủ đề, mật độ hiển thị, hỗ trợ tiếp cận và ngôn ngữ mà không thay đổi chính sách bảo mật.',
+ label:'Phiên bản tri thức · Độ phủ bằng chứng',
+ caption:'Cập nhật lúc 07:09:41 — dữ liệu tổng hợp từ môi trường thử nghiệm cục bộ',
+ stress:'Ếch ơi, Ặng Ữ Ở Ỡ Ỳ Ỵ Ẫ Ổ Ộ Ẳ — Quyền ưu tiên của người dùng',
+ mixed:'Chặn trước khi dữ liệu rời khỏi máy: DENY_SECRET_EXPOSURE_OUTBOUND (độ trễ p50 1,25 ms).'};
+const EN={display:'Live Activity',pageTitle:'Investigation Workspace',section:'Evidence & Provenance',sub:'Policy decision and execution outcome',
+ body:'MIRA inspects explicit HTTP/HTTPS proxy traffic only. Blocked traffic reflects policy enforcement, not confirmed malware. Every decision carries a reason and its evidence.',
+ small:'Adjust theme, density, accessibility and language without changing security policy.',label:'Knowledge revision · Evidence coverage',caption:'Updated 07:09:41 — synthetic data from the local lab'};
+const ROWS=[['07:09:36.422','blocked.target.local','POST','DENY','BLOCKED_BEFORE_UPSTREAM','1,25','d'],['07:09:41.604','target.local','GET','ALLOW','DELIVERED_TO_CLIENT','4,73','a'],['07:10:02.118','packages.local','GET','WARN','HELD_FOR_REVIEW','10,56','w'],['07:10:15.903','docs.local','GET','ALLOW','FORWARDED','0,42','a'],['07:11:48.250','evil.local','GET','DENY','BLOCKED_BEFORE_UPSTREAM','0,98','d']];
+function variant(v){const el=document.createElement('section');el.className='card';el.style.fontFamily=FAM[v];el.dataset.v=v;
+ el.innerHTML=`<span class="tag">${NAME[v]}</span><span class="badge">root ${Math.round(16*scale*10)/10}px · ${Math.round(scale*100)}% · ${t}</span>
+ <h1 class="display">${VI.display}</h1><div class="caption">${EN.display}</div>
+ <h2 class="page-title">${VI.pageTitle}</h2><h3 class="section-title">${VI.section}</h3><h4 class="subsection">${VI.sub}</h4>
+ <p class="body">${VI.body}</p><p class="body"><strong style="font-weight:700">In đậm 700:</strong> <span style="font-weight:600">đậm vừa 600</span> · <span style="font-weight:500">trung bình 500</span> · thường 400.</p>
+ <p class="body-small">${VI.small}</p><div class="label">${VI.label}</div><div class="caption">${VI.caption}</div>
+ <hr><p class="body">${EN.body}</p><p class="body-small">${EN.small}</p><div class="label">${EN.label}</div><div class="caption">${EN.caption}</div>
+ <div class="metrics"><div><div class="label">Luồng quan sát</div><div class="metric">1.234</div></div><div><div class="label">Cho phép</div><div class="metric">250</div></div><div><div class="label">Giữ lại</div><div class="metric">6</div></div><div><div class="label">Từ chối</div><div class="metric">32</div></div></div>
+ <table><thead><tr><th>Thời gian</th><th>Đích đến</th><th>Phương thức</th><th>Quyết định</th><th>Kết quả</th><th class="n">Độ trễ (ms)</th></tr></thead><tbody>${ROWS.map(r=>`<tr><td class="code">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="${r[6]}">${r[3]}</td><td class="code">${r[4]}</td><td class="n">${r[5]}</td></tr>`).join('')}</tbody></table>
+ <p class="body-small">${VI.mixed}</p>
+ <pre class="code">{"event_id": "evt-2fec7f6251fe", "request_decision": "DENY",
+ "reason_codes": ["DENY_SECRET_EXPOSURE_OUTBOUND"], "latency_ms": 1.15}
+sha256: 4eb31e4a4a3cc39e15fa02474dc8f87405a12fc57690172cb2f71cff85a8c772</pre>
+ <div class="stress" id="stress-${v}">${VI.stress}</div><div class="caption">Dòng thử dấu thanh chồng (Ế Ậ Ỗ Ổ Ẫ) ở cỡ 1,5 rem, line-height 1,3</div>`;return el}
+const root=document.getElementById('root');const g=document.createElement('div');g.className='grid'+(cols==='3'?' c3':'');
+(cols==='3'?['a','b','c']:[Q.get('v')||'a']).forEach(v=>g.appendChild(variant(v)));root.appendChild(g);
+document.fonts.ready.then(()=>{document.documentElement.dataset.ready='1'});
+</script></body></html>
