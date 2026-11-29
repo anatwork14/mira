@@ -67,7 +67,7 @@ export default function ShellA({ children, route, navigate, preset, setPreset, l
           <nav aria-label={t("a.breadcrumb")} className="t-caption v3-muted a-crumbs">{t(`group.${group}`)} <span aria-hidden="true">/</span> <span aria-current="page">{pageLabel}</span></nav>
           <button type="button" className="v3-btn a-searchbtn" onClick={() => setPalette(true)} aria-haspopup="dialog"><Icon name="Search" size={16} /><span>{t("shell.search")}</span><kbd className="t-caption v3-muted">⌘K</kbd></button>
         </header>
-        <main id="main" tabIndex={-1} className="a-main">{children}</main>
+        <main id="main" tabIndex={-1} className="a-main" data-wide={["activity", "web", "policies", "knowledge", "runtime", "diagnostics"].includes(route.page) ? "true" : undefined}>{children}</main>
       </div>
       <Palette open={palette} onClose={() => setPalette(false)} navigate={navigate} />
     </div>

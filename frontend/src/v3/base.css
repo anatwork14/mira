@@ -77,3 +77,51 @@
   --accent:var(--color-accent);--accent-teal:var(--color-accent);--accent-hover:var(--color-accent);--accent-contrast:var(--color-accent-text);--selection-bg:var(--color-selected);--focus-ring:var(--color-focus);
   --input-bg:var(--color-surface);--input-border:var(--color-border-control);--status-good:var(--state-allow);--status-good-bg:var(--state-allow-bg);--status-warn:var(--state-hold);--status-warn-bg:var(--state-hold-bg);
   --status-danger:var(--state-deny);--status-danger-bg:var(--state-deny-bg);--status-neutral:var(--state-neutral);--status-neutral-bg:var(--color-hover);color:var(--color-text-1)}
+
+/* ======================= Legacy-page bridge (Porcelain) =======================
+   Legacy pages (src/pages/**) are NOT edited; they inherit the system through CSS only.
+   Unlayered rules here beat Tailwind's layered utilities, so utility classes can be normalised. */
+.v3-legacy{font-family:var(--font-ui);font-size:var(--fs-body);line-height:var(--lh-body);color:var(--color-text-1)}
+.v3-legacy .font-mono,.v3-legacy code,.v3-legacy pre,.v3-legacy kbd{font-family:var(--font-mono)}
+/* type scale: nothing below 12 px; no ALL-CAPS labels */
+.v3-legacy .text-xs{font-size:var(--fs-label);line-height:var(--lh-label)}
+.v3-legacy .text-sm{font-size:var(--fs-body-small);line-height:var(--lh-body-small)}
+.v3-legacy .text-base{font-size:var(--fs-body);line-height:var(--lh-body)}
+.v3-legacy .text-lg{font-size:var(--fs-section-title);line-height:var(--lh-section-title)}
+.v3-legacy .text-xl,.v3-legacy .text-2xl{font-size:var(--fs-page-title);line-height:var(--lh-page-title)}
+.v3-legacy [class*="text-[11px]"],.v3-legacy [class*="text-[10px]"]{font-size:var(--fs-caption);line-height:var(--lh-caption)}
+.v3-legacy .uppercase{text-transform:none}
+.v3-legacy .tracking-wider,.v3-legacy .tracking-wide,.v3-legacy .tracking-tight{letter-spacing:0}
+.v3-legacy .font-bold{font-weight:600}
+.v3-legacy h1,.v3-legacy h2,.v3-legacy h3,.v3-legacy h4{font-weight:600;color:var(--color-text-1)}
+.v3-legacy .tabular-nums,.v3-legacy td{font-variant-numeric:tabular-nums}
+/* surfaces: hairlines, no shadows, panel radius */
+.v3-legacy [class*="rounded-xl"],.v3-legacy [class*="rounded-2xl"]{border-radius:var(--radius-panel);box-shadow:none}
+.v3-legacy [class*="rounded-lg"]{border-radius:var(--radius-control)}
+.v3-legacy [class*="rounded-full"]{border-radius:var(--radius-badge)}
+.v3-legacy [class*="shadow"]{box-shadow:none}
+.v3-legacy hr{border:0;border-top:1px solid var(--color-border)}
+/* controls */
+.v3-legacy button{font-family:inherit;cursor:pointer;color:inherit}
+.v3-legacy button:disabled{cursor:not-allowed;color:var(--color-disabled-text)}
+.v3-legacy input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),.v3-legacy select,.v3-legacy textarea{background:var(--color-surface);color:var(--color-text-1);border:1px solid var(--color-border-control);border-radius:var(--radius-control);min-height:36px;padding:0 12px;font:inherit;font-size:var(--fs-body-small)}
+.v3-legacy textarea{padding:8px 12px;min-height:72px}
+.v3-legacy input::placeholder,.v3-legacy textarea::placeholder{color:var(--color-text-muted)}
+.v3-legacy input[type="checkbox"],.v3-legacy input[type="radio"]{accent-color:var(--color-accent);width:16px;height:16px}
+.v3-legacy button[class*="border"]{min-height:32px}
+.v3-legacy button[class*="bg-teal"],.v3-legacy [class*="bg-teal-"]{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-text)}
+.v3-legacy [class*="text-teal-"]{color:var(--color-accent)}
+.v3-legacy [class*="border-teal-"]{border-color:var(--color-accent)}
+.v3-legacy [class*="text-emerald-"]{color:var(--state-allow)}.v3-legacy [class*="text-amber-"]{color:var(--state-hold)}.v3-legacy [class*="text-rose-"],.v3-legacy [class*="text-red-"]{color:var(--state-deny)}
+/* tables */
+.v3-legacy table{border-collapse:collapse;width:100%;font-size:var(--fs-body-small);line-height:var(--lh-body-small)}
+.v3-legacy thead tr{background:transparent}
+.v3-legacy th{font-size:var(--fs-label);font-weight:500;color:var(--color-text-muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--color-border);background:transparent}
+.v3-legacy td{border-bottom:1px solid var(--color-border);vertical-align:middle}
+.v3-legacy tbody tr:hover{background:var(--color-hover)}
+/* hard-coded colours in legacy components */
+.v3-legacy [class*="070d19"]{background:var(--color-surface)!important;border:1px solid var(--color-border)}
+.v3-legacy [class*="bg-black"]{background:rgb(10 12 18 / .38)}
+.v3-legacy ::-webkit-scrollbar{width:10px;height:10px}.v3-legacy ::-webkit-scrollbar-thumb{background:var(--color-border-control);border-radius:6px;border:2px solid var(--color-surface)}
+/* legacy page headings/cards must not exceed the shell column */
+.v3-legacy>div{max-width:100%}

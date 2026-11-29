@@ -24,6 +24,7 @@
 :root[data-proto="A"] .a-searchbtn kbd{font-family:var(--font-ui)}
 :root[data-proto="A"] .a-main{max-width:1120px;margin:0 auto var(--space-7);padding:var(--space-7);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-panel);min-height:calc(100vh - 56px - var(--space-7))}
 :root[data-proto="A"] .a-main:focus{outline:none}
+:root[data-proto="A"] .a-main[data-wide="true"]{max-width:1440px;margin-left:var(--space-6);margin-right:var(--space-6)}
 @media (max-width:1100px){
   :root[data-proto="A"] .a-main{padding:var(--space-6);margin-left:var(--space-4);margin-right:var(--space-4)}
   :root[data-proto="A"] .a-header{padding:0 var(--space-6)}
