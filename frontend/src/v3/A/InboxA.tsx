@@ -22,6 +22,20 @@ const IB_CSS = `.ib-wrap{overflow-x:auto;margin-top:var(--space-3)}
 .ib-open{all:unset;cursor:pointer;display:block;font-family:var(--font-mono);font-size:var(--fs-body);font-weight:500;color:var(--color-text-1)}
 .ib-open:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:4px}
 .ib-sort{display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-3)}`;
+const OUT_ORDER = ["BLOCKED_BEFORE_UPSTREAM", "ERROR_FAIL_CLOSED", "WITHHELD_FROM_CLIENT", "HELD_WARN", "PASSTHROUGH_UNSUPPORTED", "FORWARDED", "DELIVERED_TO_CLIENT"];
+const STOPPED = ["BLOCKED_BEFORE_UPSTREAM"]; const SENT = ["FORWARDED", "DELIVERED_TO_CLIENT"];
+/** Per-outcome counts from the case timeline (falls back to the case's outcome set); ordered most-restrictive first. Nothing is dropped. */
+function outcomeCounts(c: NormCase): [string, number][] {
+  const m = new Map<string, number>();
+  for (const x of c.timeline) if (x.outcome) m.set(x.outcome, (m.get(x.outcome) || 0) + 1);
+  for (const o of c.outcomes) if (!m.has(o)) m.set(o, 0);
+  return [...m.entries()].sort((a, b) => (OUT_ORDER.indexOf(a[0]) + 100) % 100 - (OUT_ORDER.indexOf(b[0]) + 100) % 100);
+}
+function mixedLabel(t: (k: string, v?: any) => string, oc: [string, number][]): string | null {
+  const stop = oc.filter(([o]) => STOPPED.includes(o)).reduce((a, [, n]) => a + n, 0);
+  const cnt = (k: string) => oc.find(([o]) => o === k)?.[1] || 0; const sent = cnt("DELIVERED_TO_CLIENT") || cnt("FORWARDED");
+  return stop > 0 && sent > 0 ? t("a.inb.mixed", { stop, sent }) : null;
+}
 const TABS: Tab[] = ["pending-review", "resolved", "rejected", "all"];
 
 /** Security Inbox (spec A.5): underline tabs with counts, 64 px hairline rows, 25/page, 520 px drawer, real ReviewStatus actions. */
@@ -62,7 +76,7 @@ export default function InboxA({ caseId, navigate }: InboxPageProps) {
                       <td><StatusBadge info={c.worst} /></td>
                       <td><button type="button" className="ib-open" onClick={(e) => { e.stopPropagation(); navigate({ page: "inbox", caseId: c.id }); }}>{c.scope}</button><span className="t-caption v3-muted">{t(epistemicState(c.epistemic).labelKey)}</span></td>
                       <td className="t-body-small v3-secondary">{c.findings[0] ? reasonText(locale, sortFindings(c.findings)[0]) : "—"}{c.findings.length > 1 ? ` (+${c.findings.length - 1})` : ""}</td>
-                      <td className="t-body-small v3-secondary">{c.outcomes.length ? `${c.outcomes.slice(0, 2).map((o) => outcomeText(locale, o)).join(", ")}${c.outcomes.length > 2 ? ` (+${c.outcomes.length - 2})` : ""}` : "—"}</td>
+                      <td className="t-body-small v3-secondary">{(() => { const oc = outcomeCounts(c); if (!oc.length) return "—"; const mx = mixedLabel(t, oc); return <>{mx && <strong>{mx}</strong>}{mx && <br />}{oc.map(([o, n]) => n > 1 ? `${outcomeText(locale, o)} ×${n}` : outcomeText(locale, o)).join(" · ")}</>; })()}</td>
                       <td className="t-body-small v3-num">{formatNum(locale, c.eventCount)}</td>
                       <td className="t-caption v3-muted v3-num">{rel(c.lastSeen)}</td>
                       <td><StatusBadge info={reviewState(c.review)} /></td>
@@ -101,7 +115,7 @@ function CaseDrawer({ c, onClose, review, dismiss, toast }: { c: NormCase; onClo
           [t("a.inb.g.observed"), t("a.inb.g.observedV", { n: formatNum(locale, c.eventCount), first: Number.isNaN(c.firstSeen) ? "—" : clockTime(c.firstSeen), last: Number.isNaN(c.lastSeen) ? "—" : clockTime(c.lastSeen) })],
           [t("a.inb.g.assessment"), <span key="as"><StatusBadge info={epistemicState(c.epistemic)} /> <span className="v3-secondary">{t(`a.inb.assess.${c.epistemic}`) === `a.inb.assess.${c.epistemic}` ? "" : t(`a.inb.assess.${c.epistemic}`)}</span></span>],
           [t("a.inb.g.decision"), <span key="dc"><StatusBadge info={c.worst} /> <span className="v3-secondary">{t("a.inb.g.decisionV")}</span></span>],
-          [t("a.inb.g.dispatch"), <span key="dp">{c.outcomes.length ? c.outcomes.map((o) => outcomeText(locale, o)).join(", ") : "—"}{c.outcomes.includes("BLOCKED_BEFORE_UPSTREAM") ? <> <span className="v3-secondary">· {t("a.inb.notReached")}</span></> : null}</span>],
+          [t("a.inb.g.dispatch"), <span key="dp">{(() => { const oc = outcomeCounts(c); if (!oc.length) return "—"; const mx = mixedLabel(t, oc); return <>{mx && <strong>{mx}. </strong>}{oc.map(([o, n]) => n > 0 ? `${outcomeText(locale, o)} ×${n}` : outcomeText(locale, o)).join(", ")}{c.outcomes.includes("BLOCKED_BEFORE_UPSTREAM") ? <> <span className="v3-secondary">· {t("a.inb.notReached")}</span></> : null}</>; })()}</span>],
           [t("a.inb.g.review"), <StatusBadge key="rv" info={rs} />],
         ]} />
       </Section>

@@ -25,7 +25,7 @@ registerStrings({
   "a.inb.g.dispatch": "Dispatch / outcome", "a.inb.g.review": "Your review",
   "a.inb.assess.OBSERVATION": "Something MIRA saw; no judgement made.", "a.inb.assess.SUSPICION": "Looks suspicious; not confirmed.",
   "a.inb.assess.POLICY_VIOLATION": "Broke a policy rule; this does not prove malicious intent.", "a.inb.assess.VERIFIED_EVIDENCE": "Backed by verified evidence.", "a.inb.assess.CONFIRMED_INCIDENT": "Confirmed incident.",
-  "a.inb.notReached": "Stopped before reaching the destination.",
+  "a.inb.notReached": "Stopped before reaching the destination.", "a.inb.mixed": "Mixed: {stop} stopped before sending / {sent} delivered",
 }, {
   "a.ovb.scopeNote": "Đây chỉ là những gì MIRA Core báo cho Hub này. Mọi thứ ngoài các bề mặt bên dưới đều không được bao phủ.",
   "a.ovb.attentionSub": "Mục bị chặn và bị giữ lên trước. Mục không có vấn đề chính sách chỉ được đếm, không liệt kê.",
@@ -48,5 +48,5 @@ registerStrings({
   "a.inb.g.dispatch": "Chuyển tiếp / kết quả", "a.inb.g.review": "Xem xét của bạn",
   "a.inb.assess.OBSERVATION": "MIRA ghi nhận; chưa đưa ra nhận định.", "a.inb.assess.SUSPICION": "Có vẻ đáng ngờ; chưa được xác nhận.",
   "a.inb.assess.POLICY_VIOLATION": "Vi phạm quy tắc chính sách; chưa chứng minh có ý đồ xấu.", "a.inb.assess.VERIFIED_EVIDENCE": "Có bằng chứng đã xác minh.", "a.inb.assess.CONFIRMED_INCIDENT": "Sự cố đã được xác nhận.",
-  "a.inb.notReached": "Đã dừng trước khi tới đích.",
+  "a.inb.notReached": "Đã dừng trước khi tới đích.", "a.inb.mixed": "Hỗn hợp: {stop} đã dừng trước khi gửi / {sent} đã chuyển",
 });

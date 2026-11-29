@@ -94,6 +94,16 @@ describe("Overview honesty (spec A.4, §0.7)", () => {
   });
 });
 
+describe("Security Inbox dispatch column is truthful", () => {
+  it("shows Mixed counts and every outcome, none hidden", async () => {
+    const tl = (o: string) => ({ ...aCase.timeline[0], outcome: o });
+    setup({ cases: [{ ...aCase, timeline: [tl("BLOCKED_BEFORE_UPSTREAM"), tl("BLOCKED_BEFORE_UPSTREAM"), tl("DELIVERED_TO_CLIENT"), tl("WITHHELD_FROM_CLIENT")], execution_outcomes: ["BLOCKED_BEFORE_UPSTREAM", "DELIVERED_TO_CLIENT", "WITHHELD_FROM_CLIENT"] }] });
+    wrap(<InboxA navigate={nav} preset="personal" locale="en" />);
+    expect(await screen.findByText("Mixed: 2 stopped before sending / 1 delivered")).toBeTruthy();
+    expect(screen.getByText(/Stopped before sending ×2 · Response withheld · Delivered/)).toBeTruthy();
+  });
+});
+
 describe("Security Inbox sends the real API payloads (spec A.5)", () => {
   it("Mark resolved => POST review {status:'resolved'} and the toast says policy is unchanged", async () => {
     wrap(<InboxA navigate={nav} preset="personal" locale="en" caseId="case-1" />);
