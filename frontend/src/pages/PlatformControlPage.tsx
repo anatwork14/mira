@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Cpu, Globe, Shield, ShieldCheck, Terminal } from "lucide-react";
 import { api } from "../api";
 import { ErrorBanner, LoadingSkeleton, MetricCard, StatusBadge } from "../components/DesignSystem";
+import { effectiveDecision } from "../lib/events";
 
 type SurfaceFilter = "all" | "browser" | "proxy" | "mcp";
 
@@ -190,7 +191,7 @@ export default function PlatformControlPage() {
             .map((ev) => (
               <div key={ev.event_id} className="flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2">
                 <span className="font-mono">{ev.canonical_host} · {ev.http_method}</span>
-                <StatusBadge status={ev.final_action || ev.decision || "UNKNOWN"} />
+                <StatusBadge status={effectiveDecision(ev)} />
               </div>
             ))}
         </div>
