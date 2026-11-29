@@ -1,7 +1,9 @@
 """Reproducible MIRA benchmark runner skeleton (Milestone M14).
 
-Supports security configurations B0..B5 and retrieval configurations R0..R5.
-Reports observed counts, metrics, and latency without fabricating results.
+Security configurations B0..B5 run through run_security_benchmark with a caller-supplied
+evaluator. Retrieval configurations R0..R5 are validated but not implemented yet
+(run_retrieval_benchmark raises NotImplementedError). Reports observed counts, metrics,
+and latency without fabricating results.
 """
 from __future__ import annotations
 
@@ -15,6 +17,13 @@ from mira.contracts import Decision, Direction, ExecutionOutcome
 
 SECURITY_CONFIGS = ("B0", "B1", "B2", "B3", "B4", "B5")
 RETRIEVAL_CONFIGS = ("R0", "R1", "R2", "R3", "R4", "R5")
+
+
+def validate_config(config: str) -> str:
+    """Accept only the declared B0..B5 / R0..R5 identifiers; reject anything else."""
+    if config not in SECURITY_CONFIGS and config not in RETRIEVAL_CONFIGS:
+        raise ValueError(f"unsupported benchmark config: {config}")
+    return config
 
 
 @dataclass(frozen=True)
@@ -123,3 +132,14 @@ def run_security_benchmark(
         "p50_latency_ms": round(p50, 3),
         "p95_latency_ms": round(p95, 3),
     }
+
+
+def run_retrieval_benchmark(config: str) -> dict:
+    """Reserved entry point for R0..R5 retrieval configurations.
+
+    Not implemented yet: the retrieval scenarios and scorer are not part of
+    scenarios_v1.jsonl. Raising keeps the skeleton from reporting fabricated results.
+    """
+    if config not in RETRIEVAL_CONFIGS:
+        raise ValueError(f"unsupported retrieval config: {config}")
+    raise NotImplementedError(f"retrieval config {config} is declared but not implemented")
