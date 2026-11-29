@@ -8,19 +8,22 @@ import { Icon } from "../components/NavIcon";
 import { EmptyState, ErrorState, Loading, useToast } from "../components/Feedback";
 import { approvalState, taskState } from "../state";
 import { Dl, Field, PageHeader, Section, Tag, plainApiError, useTime } from "./parts";
+import "./strings.C";
 
 type DecideFn = (id: string, d: "APPROVE_ONCE" | "DENY" | "REVOKE", token: string) => Promise<{ ok: true } | { ok: false; status: number | null; detail: string }>;
 
 /** AI Connections (spec A.7): legend, Approvals (focus dialog, approve-once only), Tools (10 dimensions), Agents, Tasks (limits, revoke). */
 export default function AiConnectionsA(_props: PageProps) {
-  const t = useT();
+  const t = useT(); const ap = useApprovals(); const ag = useAgents(); const tk = useTasks();
+  const pending = (ap.data || []).filter((x) => x.status === "PENDING").length; const activeTasks = (tk.data || []).filter((k) => k.state === "ACTIVE" || k.state === "CREATED").length;
   return (
     <>
       <PageHeader title={t("nav.ai")} description={t("a.ai.desc")} />
+      {ap.data && ag.data && tk.data && <p className="t-body a-strong" data-testid="aic-summary">{t("a.aic.summary", { p: pending, a: ag.data.length, t: activeTasks })}</p>}
       <ul className="a-legend" aria-label={t("a.ai.legend")}>
-        <li><Icon name="Router" size={18} /><div><div className="t-subsection">{t("a.ai.mediated")}</div><p className="t-body-small v3-secondary">{t("a.ai.mediatedHint")}</p></div></li>
-        <li><Icon name="Sparkles" size={18} /><div><div className="t-subsection">{t("a.ai.advisory")}</div><p className="t-body-small v3-secondary">{t("a.ai.advisoryHint")}</p></div></li>
-        <li><Icon name="Ban" size={18} /><div><div className="t-subsection">{t("a.ai.unsupported")}</div><p className="t-body-small v3-secondary">{t("a.ai.unsupportedHint")}</p></div></li>
+        <li><Icon name="Router" size={18} /><div><div className="t-subsection">{t("a.ai.mediated")} <span className="t-caption v3-muted">· {t("a.aic.enforced")}</span></div><p className="t-body-small v3-secondary">{t("a.ai.mediatedHint")}</p></div></li>
+        <li><Icon name="Sparkles" size={18} /><div><div className="t-subsection">{t("a.ai.advisory")} <span className="t-caption v3-muted">· {t("a.aic.informs")}</span></div><p className="t-body-small v3-secondary">{t("a.ai.advisoryHint")}</p></div></li>
+        <li><Icon name="Ban" size={18} /><div><div className="t-subsection">{t("a.ai.unsupported")} <span className="t-caption v3-muted">· {t("a.aic.notMediated")}</span></div><p className="t-body-small v3-secondary">{t("a.ai.unsupportedHint")}</p></div></li>
       </ul>
       <ApprovalsSection /><ToolsSection /><AgentsSection /><TasksSection />
     </>
@@ -29,19 +32,26 @@ export default function AiConnectionsA(_props: PageProps) {
 
 function ApprovalsSection() {
   const t = useT(); const { rel } = useTime(); const a = useApprovals(); const toast = useToast(); const [open, setOpen] = useState<NormApproval | null>(null);
-  const list = a.data || [];
+  const list = a.data || []; const waiting = list.filter((x) => x.status === "PENDING"); const decided = list.filter((x) => x.status !== "PENDING");
+  const row = (x: NormApproval) => (
+    <li key={x.id}><button type="button" className="a-row a-row--appr a-rowbtn" onClick={() => setOpen(x)}>
+      <StatusBadge info={approvalState(x.status, x.consumed)} />
+      <span className="t-body a-strong"><span className="v3-mono">{x.raw.tool_id}</span><span className="v3-muted"> @ {x.raw.tool_revision}</span></span>
+      <span className="t-body-small v3-secondary">{x.raw.principal_id} → {x.raw.task_id}</span>
+      <span className="t-body-small v3-secondary">{x.raw.destination} · {x.raw.data_classification}</span>
+      <span className="t-caption v3-muted">{x.mandatoryProhibition ? t("a.ai.prohibited") : t(x.expiresAt < Date.now() ? "a.ai.expired" : "a.ai.expires", { when: rel(x.expiresAt) })}</span></button></li>);
   return (
     <Section id="a-appr" title={t("a.ai.approvals")} aside={<span className="t-caption v3-muted"><Icon name="Router" size={14} /> {t("a.ai.mediated")}</span>}>
       {a.loading && !a.data ? <Loading rows={3} /> : a.error && !a.data ? <ErrorState message={a.error} onRetry={a.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noApprovals")} detail={t("a.ai.noApprovalsHint")} /> : (
-        <ul className="a-rows">
-          {list.map((x) => (
-            <li key={x.id}><button type="button" className="a-row a-row--appr a-rowbtn" onClick={() => setOpen(x)}>
-              <StatusBadge info={approvalState(x.status, x.consumed)} />
-              <span className="t-body a-strong"><span className="v3-mono">{x.raw.tool_id}</span><span className="v3-muted"> @ {x.raw.tool_revision}</span></span>
-              <span className="t-body-small v3-secondary">{x.raw.principal_id} → {x.raw.task_id}</span>
-              <span className="t-body-small v3-secondary">{x.raw.destination} · {x.raw.data_classification}</span>
-              <span className="t-caption v3-muted">{x.mandatoryProhibition ? t("a.ai.prohibited") : t(x.expiresAt < Date.now() ? "a.ai.expired" : "a.ai.expires", { when: rel(x.expiresAt) })}</span></button></li>))}
-        </ul>)}
+        <>
+          <h3 className="t-subsection">{t("a.aic.waiting")} <span className="t-caption v3-muted v3-num">({waiting.length})</span></h3>
+          {waiting.length === 0 ? <p className="t-body-small v3-secondary">{t("a.aic.nothingWaiting")}</p> : <><p className="t-body-small v3-secondary">{t("a.aic.waitingHint")}</p><ul className="a-rows">{waiting.map(row)}</ul></>}
+          {decided.length > 0 && (
+            <details className="a-details" open={waiting.length === 0}>
+              <summary className="t-subsection">{t("a.aic.decided")} <span className="t-caption v3-muted v3-num">({decided.length})</span></summary>
+              <ul className="a-rows">{decided.map(row)}</ul>
+            </details>)}
+        </>)}
       {open && <ApprovalDialog a={open} onClose={() => setOpen(null)} decide={a.decide} onDone={() => { setOpen(null); toast.push(t("a.ai.recorded")); }} />}
     </Section>
   );
@@ -61,12 +71,22 @@ function ApprovalDialog({ a, onClose, decide, onDone }: { a: NormApproval; onClo
   return (
     <Dialog open onClose={onClose} title={<span className="v3-mono">{r.tool_id}</span>} footer={footer}>
       <p className="a-inlinegap"><StatusBadge info={approvalState(a.status, a.consumed)} /></p>
+      <p className="t-body" data-testid="aic-lead">{t("a.aic.lead", { principal: r.principal_id, tool: r.tool_id, scope: r.resource_scope, dest: r.destination, cls: r.data_classification })}</p>
       {a.mandatoryProhibition && <div className="a-banner" role="alert"><StatusBadge info={{ state: "deny", labelKey: "", icon: "OctagonX" }} label={t("a.ai.mandatory")} /></div>}
       <Dl items={[
         [t("a.ai.digest"), <span key="d" className="v3-mono a-digest" title={r.action_digest}>{String(r.action_digest).slice(0, 20)}…</span>], [t("a.ai.tool"), `${r.tool_id} @ ${r.tool_revision}`], [t("a.ai.principal"), `${r.principal_id} → ${r.task_id}`],
         [t("a.ai.scope"), <span key="s" className="v3-mono">{r.resource_scope}</span>], [t("a.ai.destination"), r.destination], [t("a.ai.dataClass"), r.data_classification], [t("a.ai.sideEffect"), r.expected_side_effect],
         [t("a.ai.policy"), r.applicable_policy], [t("a.ai.evidence"), a.evidenceIds.length ? <span key="e" className="v3-mono">{a.evidenceIds.join(", ")}</span> : t("common.none")], [t("a.ai.expiresAt"), abs(a.expiresAt)]]} />
       <p className="t-body-small v3-secondary">{t("a.ai.digestNote")}</p>
+      {a.status === "PENDING" && (
+        <div className="a-explain" aria-label={t("a.aic.explain")}>
+          <h3 className="t-subsection">{t("a.aic.explain")}</h3>
+          <ul className="a-reasons">
+            {!a.mandatoryProhibition && <li className="t-body-small">{t("a.aic.exApprove")}</li>}
+            <li className="t-body-small">{t("a.aic.exDeny")}</li>
+            <li className="t-body-small">{t("a.aic.exHeld")}</li>
+          </ul>
+        </div>)}
       {(canApprove || canDeny || canRevoke) && (
         <Field label={t("a.ai.token")} hint={t("a.ai.tokenHint")} type="password" value={token} onChange={setToken} />)}
       {err && <div className="a-error" role="alert"><p className="t-body-small">{plainApiError(t, err.status, err.detail)}</p><p className="t-caption v3-mono">{err.detail}</p></div>}
@@ -81,7 +101,7 @@ function ToolsSection() {
   return (
     <Section id="a-tools" title={t("a.ai.tools")} aside={<Tag state="unknown" label={t("common.sampleData")} />}>
       <p className="t-body-small v3-secondary">{t("a.ai.sampleNote")}</p>
-      {q.loading && !q.data ? <Loading rows={2} /> : q.error && !q.data ? <ErrorState message={q.error} onRetry={q.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noTools")} /> : (
+      {q.loading && !q.data ? <Loading rows={2} /> : q.error && !q.data ? <ErrorState message={q.error} onRetry={q.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noTools")} detail={t("a.aic.noToolsHint")} /> : (
         <ul className="a-rows">
           {list.map((p, i) => (
             <li key={`${p.server_identity}-${i}`}>
@@ -102,7 +122,7 @@ function AgentsSection() {
   const t = useT(); const { rel } = useTime(); const q = useAgents(); const list = q.data || [];
   return (
     <Section id="a-agents" title={t("a.ai.agents")}>
-      {q.loading && !q.data ? <Loading rows={2} /> : q.error && !q.data ? <ErrorState message={q.error} onRetry={q.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noAgents")} /> : (
+      {q.loading && !q.data ? <Loading rows={2} /> : q.error && !q.data ? <ErrorState message={q.error} onRetry={q.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noAgents")} detail={t("a.aic.noAgentsHint")} /> : (
         <ul className="a-rows">{list.map((g) => (
           <li key={g.agent_id} className="a-row a-row--agent"><span className="t-body a-strong">{g.display_name || g.agent_id}</span><span className="t-body-small v3-secondary">{g.principal_type} · {g.runtime_origin}</span>
             <span className="t-body-small v3-secondary">{t("a.ai.tier")}: {g.trust_tier}</span><StatusBadge info={taskState(g.status)} /><span className="t-caption v3-muted">{rel(g.created_at)}</span></li>))}</ul>)}
@@ -117,7 +137,7 @@ function TasksSection() {
   const join = (v: unknown) => (Array.isArray(v) && v.length ? <span className="v3-mono">{(v as string[]).join(", ")}</span> : t("common.none"));
   return (
     <Section id="a-tasks" title={t("a.ai.tasks")}>
-      {q.loading && !q.data ? <Loading rows={3} /> : q.error && !q.data ? <ErrorState message={q.error} onRetry={q.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noTasks")} /> : (
+      {q.loading && !q.data ? <Loading rows={3} /> : q.error && !q.data ? <ErrorState message={q.error} onRetry={q.reload} /> : list.length === 0 ? <EmptyState title={t("a.ai.noTasks")} detail={t("a.aic.noTasksHint")} /> : (
         <ul className="a-rows">
           {list.map((k) => (
             <li key={k.task_id}>

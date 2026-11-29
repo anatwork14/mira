@@ -5,9 +5,10 @@ import { useT, useV3 } from "../context";
 import { StatusBadge } from "../components/StatusBadge";
 import { Drawer } from "../components/Drawer";
 import { EmptyState, ErrorState, Loading } from "../components/Feedback";
-import { coverageState, decisionState, outcomeState } from "../state";
-import { outcomeText, reasonText, t3 } from "../i18n";
+import { coverageState, decisionState, labelFor, outcomeState } from "../state";
+import { hasKey, outcomeText, reasonText, t3 } from "../i18n";
 import { Dl, PageHeader, Section, Tag, useTime } from "./parts";
+import "./strings.C";
 
 /** Event detail used by BOTH the 640 px drawer and the full page (spec A.6): What · Decision · Why · Evidence · Outcome · Next step · Trace. */
 export function EventBody({ eventId, preset, navigate }: { eventId: string; preset: PresetId; navigate: (r: any) => void }) {
@@ -18,8 +19,12 @@ export function EventBody({ eventId, preset, navigate }: { eventId: string; pres
   const ev = q.data.event; const n = q.data.norm; const cov = coverageState(ev.inspection_coverage); const oState = outcomeState(ev.execution_outcome);
   const spans: any[] = q.data.trace?.spans || [];
   const side = (raw: string | null | undefined) => (raw ? <StatusBadge info={decisionState(raw)} /> : <span className="t-body-small v3-muted">{t("a.inv.notReached")}</span>);
+  const verdict = labelFor(locale, n.state);
+  const summary = n.reasons.length ? t("a.inv.sum", { host: n.host, verdict, reason: reasonText(locale, n.reasons[0]) }) : t("a.inv.sumNoReason", { host: n.host, verdict });
+  const rcptKey = `a.inv.rcpt.${ev.execution_outcome}`; const receipt = t(hasKey(locale, rcptKey) ? rcptKey : "a.inv.rcpt.unknown");
   return (
     <div className="a-event">
+      <p className="t-body a-strong" data-testid="inv-summary">{summary}</p>
       <Section id="a-ev-what" title={t("a.inv.what")}>
         <h3 className="t-section-title v3-mono a-host">{n.host}</h3>
         <Dl items={[[t("a.inv.method"), ev.http_method || "—"], [t("a.inv.direction"), t(n.direction === "RESPONSE" ? "dir.response" : "dir.request")], [t("a.inv.time"), `${abs(ev.timestamp)} (${rel(ev.timestamp)})`], [t("a.inv.status"), ev.status_code ?? "—"], [t("a.inv.contentType"), ev.content_type || "—"]]} />
@@ -37,8 +42,11 @@ export function EventBody({ eventId, preset, navigate }: { eventId: string; pres
         {(ev.evidence_ids || []).length === 0 ? <p className="t-body-small v3-secondary">{t("a.inv.noEvidence")}</p> : (
           <ul className="a-reasons">{ev.evidence_ids.map((id: string) => <li key={id}><button type="button" className="v3-link v3-mono" onClick={() => navigate({ page: "knowledge" })}>{id}</button></li>)}</ul>)}
       </Section>
-      <Section id="a-ev-outcome" title={t("a.inv.outcome")}>
+      <Section id="a-ev-outcome" title={t("a.inv.receipt")}>
+        <p className="t-body-small v3-secondary">{t("a.inv.receiptHint")}</p>
+        <p className="t-body" data-testid="inv-receipt">{receipt}</p>
         <Dl items={[
+          [t("a.inv.policyHeading"), (ev.evidence_ids || []).length ? t("a.inv.basisEvidence") : t("a.inv.basisPolicy")],
           [t("a.inv.outcomeLabel"), <span key="o" className="a-inlinegap">{outcomeText(locale, ev.execution_outcome)}{oState && <StatusBadge info={oState} />}</span>],
           [t("a.inv.coverage"), cov ? <StatusBadge info={cov} /> : <span>{t("coverage.INSPECTED")}</span>],
           [t("a.inv.latency"), `${Number(ev.latency_ms || 0).toFixed(2)} ms`],
