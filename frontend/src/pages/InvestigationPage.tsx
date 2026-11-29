@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Search } from "lucide-react";
 import { api } from "../api";
 import { EmptyState, ErrorBanner, LoadingSkeleton, StatusBadge } from "../components/DesignSystem";
+import { effectiveDecision, eventDirection, matchedRuleIds, reasonCodes } from "../lib/events";
 
 export default function InvestigationPage({
   initialEventId,
@@ -71,7 +72,7 @@ export default function InvestigationPage({
     const q = query.toLowerCase();
     return (
       (e.canonical_host || "").toLowerCase().includes(q) ||
-      (e.decision || "").toLowerCase().includes(q) ||
+      (effectiveDecision(e) || "").toLowerCase().includes(q) ||
       (e.event_id || "").toLowerCase().includes(q)
     );
   });
@@ -132,7 +133,7 @@ export default function InvestigationPage({
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate font-mono font-medium">{item.canonical_host}</span>
-                        <StatusBadge status={item.decision} />
+                        <StatusBadge status={effectiveDecision(item)} />
                       </div>
                       <div className="mt-1 flex justify-between text-[11px] text-[var(--text-muted)]">
                         <span>{item.http_method}</span>
@@ -159,15 +160,20 @@ export default function InvestigationPage({
                 <div>
                   <h3 className="text-sm font-semibold font-mono">{ev.canonical_host}</h3>
                   <div className="text-xs text-[var(--text-muted)]">
-                    {ev.http_method} · {ev.direction} · {ev.timestamp}
+                    {ev.http_method} · {eventDirection(ev)} · {ev.timestamp}
                   </div>
                 </div>
-                <StatusBadge status={ev.decision} />
+                <StatusBadge status={effectiveDecision(ev)} />
               </div>
 
               <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-xs space-y-1">
                 <div className="font-semibold">Decision Explanation</div>
-                <div className="text-[var(--text-secondary)]">{ev.reason || "No explicit block reason recorded (clean fast-path pass)."}</div>
+                <div className="text-[var(--text-secondary)]">{ev.safe_resolution || "No resolution text recorded for this event."}</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  Reason codes: <span className="font-mono">{reasonCodes(ev).join(", ") || "none recorded"}</span>
+                  {matchedRuleIds(ev).length > 0 && <> · Rules: <span className="font-mono">{matchedRuleIds(ev).join(", ")}</span></>}
+                  {ev.execution_outcome ? <> · Outcome: <span className="font-mono">{String(ev.execution_outcome)}</span></> : null}
+                </div>
                 <div className="text-[11px] text-[var(--text-muted)]">
                   Categories: {(ev.categories || []).join(", ") || "none"} · Model invoked: {String(Boolean(ev.model_invoked))}
                 </div>
@@ -221,9 +227,9 @@ export default function InvestigationPage({
                       : "Policy-Only (Deterministic)"}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    {ev.decision === "DENY"
+                    {effectiveDecision(ev) === "DENY"
                       ? "Next step: Blocked before upstream transmission. Review payload/destination or add explicit exception only if authorized."
-                      : ev.decision === "WARN"
+                      : effectiveDecision(ev) === "WARN"
                       ? "Next step: Held for user/admin confirmation. Inspect evidence IDs before proceeding."
                       : "Next step: Allowed safely; no further action required."}
                   </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Download, Pause, Play, Radio } from "lucide-react";
 import { api } from "../api";
 import { DetailDrawer, EmptyState, ErrorBanner, LoadingSkeleton, StatusBadge } from "../components/DesignSystem";
+import { effectiveDecision, eventDirection } from "../lib/events";
 
 export default function ActivityPage({ onOpenTrace }: { onOpenTrace: (flowId: string) => void }) {
   const [events, setEvents] = useState<any[]>([]);
@@ -112,8 +113,8 @@ export default function ActivityPage({ onOpenTrace }: { onOpenTrace: (flowId: st
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {events.map((ev) => {
-                const effDec = ev.response_decision || ev.request_decision || "UNKNOWN";
-                const dir = ev.response_decision ? "RESPONSE" : "REQUEST";
+                const effDec = effectiveDecision(ev);
+                const dir = eventDirection(ev);
                 return (
                   <tr
                     key={ev.event_id}
