@@ -1,13 +1,13 @@
-import React, { useId, useRef } from "react";
+import React, { useId, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useFocusTrap } from "./useFocusTrap";
 import { useT } from "../context";
 
 /** "Focus dialog" for decisions (approvals, revocation). Centered, modal, focus-trapped. */
-export function Dialog({ open, onClose, title, width = 560, children, footer }: { open: boolean; onClose: () => void; title: React.ReactNode; width?: number; children: React.ReactNode; footer?: React.ReactNode }) {
+export function Dialog({ open, onClose, title, width = 560, children, footer, initialFocusRef }: { open: boolean; onClose: () => void; title: React.ReactNode; width?: number; children: React.ReactNode; footer?: React.ReactNode; initialFocusRef?: RefObject<HTMLElement> }) {
   const ref = useRef<HTMLDivElement>(null); const id = useId(); const t = useT();
-  useFocusTrap(ref, open, onClose);
+  useFocusTrap(ref, open, onClose, initialFocusRef);
   if (!open) return null;
   return createPortal(
     <div className="v3-overlay" data-kind="dialog" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

@@ -18,6 +18,9 @@ async function resolveCoreUrl(): Promise<string> {
   return "http://127.0.0.1:8088";
 }
 
+/** Low-level JSON client (WP1-owned). WP2/WP3 call it through `apiRequest` from their own data/*.ts modules. */
+export async function apiRequest<T = any>(url: string, init?: RequestInit): Promise<T> { return reqJson<T>(url, init); }
+
 async function reqJson<T>(url: string, init?: RequestInit): Promise<T> {
   let targetUrl = url;
   if (typeof window !== "undefined" && (window as any).__TAURI_INTERNALS__) {
