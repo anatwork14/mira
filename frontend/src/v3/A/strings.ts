@@ -10,7 +10,7 @@ registerStrings({
   // Overview
   "a.ov.headline": "MIRA is enforcing on {n} of {total} surfaces.", "a.ov.lastDecision": "Last decision {when}.", "a.ov.noDecisions": "No decisions recorded yet.", "a.ov.kbRevision": "Knowledge revision {rev}.", "a.ov.kbMissing": "Knowledge revision not reported.",
   "a.ov.covers": "What MIRA covers here", "a.ov.proxyScope": "Explicit HTTP/HTTPS proxy only", "a.ov.browserScope": "Chromium extension rules (DNR)", "a.ov.mcpScope": "Local stdio tools only",
-  "a.ov.proxyActive": "Active · {n} decisions in window", "a.ov.proxyIdle": "Running, no decisions in this window", "a.ov.passports": "{n} tool passport(s) reviewed",
+  "a.ov.proxyActive": "Active · {n} decisions in window", "a.ov.proxyIdle": "Running, no decisions in this window", "a.ov.passports": "{n} tool passport(s) in the API",
   "a.ov.notCovered": "Not covered", "a.ov.notCoveredList": "QUIC/HTTP3, pinned TLS, WebSockets, non-HTTP traffic, remote MCP servers.", "a.ov.unsupportedCount": "{n} flows passed through without inspection in this window.",
   "a.ov.needs": "Needs attention", "a.ov.nothingNeeds": "Nothing needs your attention right now.", "a.ov.viewAllCases": "View all {n} cases to review", "a.ov.viewAllApprovals": "View all {n} approvals waiting",
   "a.ov.recent": "Recent decisions", "a.ov.range": "Time range", "a.ov.noRecent": "No decisions in this time range", "a.ov.noRecentHint": "Try a longer range, or generate traffic through the proxy.",
@@ -51,7 +51,7 @@ registerStrings({
   "a.err.mandatory": "Hành động này bị cấm bởi chính sách bắt buộc và không thể được phê duyệt.", "a.err.notfound": "Yêu cầu phê duyệt này không còn tồn tại.", "a.err.token": "Thiếu mã quản trị hoặc mã không đúng.", "a.err.network": "Không kết nối được MIRA Core.", "a.err.generic": "MIRA Core đã từ chối yêu cầu.",
   "a.ov.headline": "MIRA đang bảo vệ trên {n}/{total} bề mặt.", "a.ov.lastDecision": "Quyết định gần nhất {when}.", "a.ov.noDecisions": "Chưa ghi nhận quyết định nào.", "a.ov.kbRevision": "Phiên bản tri thức {rev}.", "a.ov.kbMissing": "Chưa có thông tin phiên bản tri thức.",
   "a.ov.covers": "MIRA bảo vệ những gì ở đây", "a.ov.proxyScope": "Chỉ proxy HTTP/HTTPS tường minh", "a.ov.browserScope": "Quy tắc tiện ích Chromium (DNR)", "a.ov.mcpScope": "Chỉ các công cụ stdio cục bộ",
-  "a.ov.proxyActive": "Đang hoạt động · {n} quyết định trong khoảng thời gian", "a.ov.proxyIdle": "Đang chạy, chưa có quyết định trong khoảng thời gian này", "a.ov.passports": "{n} hộ chiếu công cụ đã đánh giá",
+  "a.ov.proxyActive": "Đang hoạt động · {n} quyết định trong khoảng thời gian", "a.ov.proxyIdle": "Đang chạy, chưa có quyết định trong khoảng thời gian này", "a.ov.passports": "{n} hộ chiếu công cụ trong API",
   "a.ov.notCovered": "Ngoài phạm vi", "a.ov.notCoveredList": "QUIC/HTTP3, TLS ghim chứng chỉ, WebSocket, lưu lượng không phải HTTP, máy chủ MCP từ xa.", "a.ov.unsupportedCount": "{n} luồng đã đi qua mà không được kiểm tra trong khoảng thời gian này.",
   "a.ov.needs": "Cần bạn chú ý", "a.ov.nothingNeeds": "Hiện không có gì cần bạn xử lý.", "a.ov.viewAllCases": "Xem tất cả {n} ca cần xem xét", "a.ov.viewAllApprovals": "Xem tất cả {n} phê duyệt đang chờ",
   "a.ov.recent": "Quyết định gần đây", "a.ov.range": "Khoảng thời gian", "a.ov.noRecent": "Không có quyết định nào trong khoảng thời gian này", "a.ov.noRecentHint": "Thử khoảng dài hơn, hoặc tạo lưu lượng qua proxy.",

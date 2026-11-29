@@ -67,7 +67,7 @@ describe("Overview honesty (spec A.4, §0.7)", () => {
     wrap(<OverviewA navigate={nav} preset="personal" locale="en" />);
     expect(await screen.findByRole("heading", { level: 1, name: "MIRA is enforcing on 1 of 3 surfaces." })).toBeTruthy();
     expect(screen.getAllByText("Not reported to the Hub").length).toBeGreaterThanOrEqual(1);   // Browser Guard
-    expect(screen.getByText(/tool passport\(s\) reviewed · Sample data/)).toBeTruthy();          // MCP row is labelled as sample data
+    expect(screen.getByText(/tool passport\(s\) in the API · Sample data/)).toBeTruthy();          // MCP row is labelled as sample data
     expect(screen.getByText("QUIC/HTTP3, pinned TLS, WebSockets, non-HTTP traffic, remote MCP servers.")).toBeTruthy();
     expect(document.body.textContent!.toLowerCase()).not.toMatch(/you are safe|you're safe|fully protected|all clear/);
   });

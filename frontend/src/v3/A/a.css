@@ -122,3 +122,8 @@
 :root[data-proto="A"] .a-row--event > .v3-badge{justify-self:start}
 :root[data-proto="A"] .a-field .v3-select{width:100%;max-width:100%}
 :root[data-proto="A"] .v3-dialog__body .a-field,:root[data-proto="A"] .v3-dialog__body .a-error{margin-top:var(--space-4)}
+
+/* Integration polish (lead): spacing for the explanation blocks added by the investigation/AI workers. */
+:root[data-proto="A"] .a-explain{margin-top:var(--space-4)}
+:root[data-proto="A"] .a-explain > *+*{margin-top:var(--space-2)}
+:root[data-proto="A"] .a-event > p+p{margin-top:var(--space-2)}
